@@ -1,0 +1,30 @@
+__pycache__/
+*.py[cod]
+*.so
+.Python
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+.venv/
+.DS_Store
+.idea/
+.vscode/
+
+# Runtime data artifacts
+data/raw/*
+data/interim/*
+data/processed/*
+data/cache/*
+
+# Keep directory placeholders and example data visible
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+!data/cache/.gitkeep
+!data/raw/examples/
+!data/raw/examples/*.json

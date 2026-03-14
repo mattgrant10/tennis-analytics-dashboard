@@ -1,0 +1,17 @@
+compute:
+  backend: auto
+  allow_gpu: true
+  cpu_fallback: true
+  max_workers: 4
+  batch_size: 4096
+
+apple_metal:
+  backend_preference: mlx
+  enabled: true
+  require_native_arm_python: true
+  fail_hard: false
+
+simulation:
+  monte_carlo_iterations: 5000
+  vectorized: true
+  random_seed: 42

@@ -1,0 +1,12 @@
+pandas
+numpy
+scipy
+pydantic
+pydantic-settings
+PyYAML
+requests
+beautifulsoup4
+lxml
+pyarrow
+tenacity
+python-dateutil

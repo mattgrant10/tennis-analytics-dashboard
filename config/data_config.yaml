@@ -1,0 +1,32 @@
+data_paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  cache: data/cache
+
+sources:
+  live_match_state:
+    provider: mock
+    polling_interval_seconds: 15
+    enabled: true
+  tournament_metadata:
+    provider: mock
+    polling_interval_seconds: 3600
+    enabled: true
+  player_context:
+    provider: mock
+    polling_interval_seconds: 3600
+    enabled: true
+  historical_matches:
+    provider: mock
+    polling_interval_seconds: 86400
+    enabled: true
+  comparative_support:
+    provider: mock
+    polling_interval_seconds: 86400
+    enabled: true
+
+cache:
+  enabled: true
+  ttl_seconds: 300
+  reuse_processed_data: true

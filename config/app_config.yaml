@@ -1,0 +1,13 @@
+app:
+  name: tennis-analytics-dashboard
+  environment: development
+  log_level: INFO
+  timezone: Europe/London
+
+dashboard:
+  framework: streamlit
+  title: Tennis Analytics Dashboard
+  refresh_interval_seconds: 30
+  preserve_live_context: true
+  default_page: live_match
+  show_debug_panels: false
