@@ -1,84 +1,191 @@
-"""Repository CLI helper.
-
-This file intentionally lives at the repository root so a developer can run
-common project commands without guessing module paths or framework entry points.
-"""
-
 from __future__ import annotations
 
 import argparse
-import json
+import os
 import subprocess
 import sys
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parent
-SRC_DIR = REPO_ROOT / "src"
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
-
-from tennis_analytics.compute.router import describe_backend, resolve_backend
-from tennis_analytics.utils.config import load_all_configs
-from tennis_analytics.utils.paths import ensure_data_directories
+from tennis_analytics.compute.synthetic import build_synthetic_simulation_bundle
+from tennis_analytics.pipeline import run_pipeline
+from tennis_analytics.utils.config import ProductMode, load_app_config
+from tennis_analytics.utils.diagnostics import DiagnosticsCollector
+from tennis_analytics.utils.logging import configure_logging, log_stage
+from tennis_analytics.utils.progress import PipelineProgress
 
 
-def cmd_check(_: argparse.Namespace) -> int:
-    ensure_data_directories(REPO_ROOT)
-    configs = load_all_configs(REPO_ROOT)
-    backend = resolve_backend(REPO_ROOT)
+def _project_tree() -> str:
+    paths = [
+        "README.md",
+        "pyproject.toml",
+        "requirements/",
+        "config/",
+        "data/",
+        "src/",
+        "dashboard/",
+        "tests/",
+        "docs/",
+    ]
+    return "\n".join(f"- {path}" for path in paths)
 
-    payload = {
-        "configs_loaded": sorted(configs.keys()),
-        "resolved_backend": describe_backend(backend),
-        "repo_root": str(REPO_ROOT),
-    }
-    print(json.dumps(payload, indent=2))
+
+def cmd_check(mode: ProductMode) -> int:
+    config = load_app_config(product_mode=mode)
+    logger = configure_logging(config)
+
+    log_stage(
+        logger,
+        "check",
+        "Configuration loaded successfully.",
+        mode=config.app.product_mode,
+        dashboard_framework=config.app.dashboard.framework,
+        diagnostics_level=config.active_mode.diagnostics_level,
+    )
+    print("Configuration check passed.")
+    print(f"mode={config.app.product_mode}")
+    print(f"framework={config.app.dashboard.framework}")
+    print(f"host={config.app.dashboard.host}")
+    print(f"port={config.app.dashboard.port}")
     return 0
 
 
-def cmd_run_dashboard(args: argparse.Namespace) -> int:
-    ensure_data_directories(REPO_ROOT)
-    command = [
-        sys.executable,
-        "-m",
-        "streamlit",
-        "run",
-        str(REPO_ROOT / "dashboard" / "app.py"),
-    ]
-    if args.browser_server_headless:
-        command.extend(["--server.headless", "true"])
-    return subprocess.call(command, cwd=REPO_ROOT)
+def cmd_run_pipeline(mode: ProductMode) -> int:
+    config = load_app_config(product_mode=mode)
+    logger = configure_logging(config)
+
+    artifacts = run_pipeline(config, logger)
+
+    print("\nPipeline completed. Final tables:")
+    for name, df in artifacts.tables.items():
+        print(f"  - {name}: rows={df.shape[0]}, cols={df.shape[1]}")
+
+    print("\nDiagnostics summary:")
+    print(artifacts.diagnostics.summary_frame().to_string(index=False))
+    return 0
 
 
-def cmd_tests(_: argparse.Namespace) -> int:
-    return subprocess.call([sys.executable, "-m", "pytest", "-q"], cwd=REPO_ROOT)
+def cmd_run_dashboard(mode: ProductMode) -> int:
+    env = os.environ.copy()
+    env["TENNIS_ANALYTICS_MODE"] = mode
+
+    print(f"Launching dashboard in mode={mode}")
+    return subprocess.call([sys.executable, "dashboard/app.py"], env=env)
 
 
-def cmd_tree(_: argparse.Namespace) -> int:
-    for path in sorted(REPO_ROOT.rglob("*")):
-        rel = path.relative_to(REPO_ROOT)
-        if ".venv" in rel.parts or "__pycache__" in rel.parts:
-            continue
-        print(rel)
+def cmd_test(mode: ProductMode) -> int:
+    env = os.environ.copy()
+    env["TENNIS_ANALYTICS_MODE"] = mode
+    return subprocess.call([sys.executable, "-m", "pytest", "-q"], env=env)
+
+
+def cmd_run_synthetic(
+    mode: ProductMode,
+    *,
+    backend: str,
+    players: int,
+    matches: int,
+    draws: int,
+    seed: int,
+) -> int:
+    config = load_app_config(product_mode=mode)
+    logger = configure_logging(config)
+    diagnostics = DiagnosticsCollector(config=config, logger=logger)
+
+    with PipelineProgress(
+        total=4,
+        description="Synthetic Monte Carlo harness",
+        enabled=config.active_mode.show_progress,
+    ) as progress:
+        progress.step("Generating synthetic players and synthetic matches")
+        bundle = build_synthetic_simulation_bundle(
+            num_players=players,
+            num_matches=matches,
+            seed=seed,
+            draws=draws,
+            requested_backend=None if backend == "auto" else backend,
+            diagnostics=diagnostics,
+        )
+
+        progress.step("Capturing synthetic tables")
+        for name, df in bundle.items():
+            diagnostics.capture_table(
+                df,
+                name=name,
+                stage="synthetic",
+                operation="run_synthetic_harness",
+                notes=(
+                    "Synthetic Monte Carlo smoke-test output. "
+                    "In test mode this prints head/tail for each table."
+                ),
+            )
+
+        progress.step("Printing synthetic summary")
+        print("\nSynthetic harness completed. Final tables:")
+        for name, df in bundle.items():
+            print(f"  - {name}: rows={df.shape[0]}, cols={df.shape[1]}")
+
+        print("\nSynthetic backend summary:")
+        print(bundle["synthetic_backend_summary"].to_string(index=False))
+
+        progress.step("Synthetic run complete")
+
+    return 0
+
+
+def cmd_tree() -> int:
+    print(_project_tree())
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Tennis analytics repository helper")
+    parser = argparse.ArgumentParser(
+        description="Developer CLI for the tennis analytics dashboard."
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["dev", "test", "prod"],
+        default=os.getenv("TENNIS_ANALYTICS_MODE", "dev"),
+        help="Runtime product mode.",
+    )
+
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    check = subparsers.add_parser("check", help="Validate config and compute backend resolution")
-    check.set_defaults(func=cmd_check)
+    subparsers.add_parser("check")
+    subparsers.add_parser("run-pipeline")
+    subparsers.add_parser("run-dashboard")
+    subparsers.add_parser("test")
+    subparsers.add_parser("tree")
 
-    run_dashboard = subparsers.add_parser("run-dashboard", help="Run the local Streamlit dashboard")
-    run_dashboard.add_argument("--browser-server-headless", action="store_true")
-    run_dashboard.set_defaults(func=cmd_run_dashboard)
-
-    tests = subparsers.add_parser("test", help="Run the test suite")
-    tests.set_defaults(func=cmd_tests)
-
-    tree = subparsers.add_parser("tree", help="Print the repository tree")
-    tree.set_defaults(func=cmd_tree)
+    synthetic_parser = subparsers.add_parser("run-synthetic")
+    synthetic_parser.add_argument(
+        "--backend",
+        choices=["auto", "cpu_numpy", "apple_metal_mlx"],
+        default="auto",
+        help="Requested compute backend for synthetic Monte Carlo runs.",
+    )
+    synthetic_parser.add_argument(
+        "--players",
+        type=int,
+        default=24,
+        help="Number of synthetic player profiles to generate.",
+    )
+    synthetic_parser.add_argument(
+        "--matches",
+        type=int,
+        default=12,
+        help="Number of synthetic matches to simulate.",
+    )
+    synthetic_parser.add_argument(
+        "--draws",
+        type=int,
+        default=5000,
+        help="Monte Carlo draws per synthetic run.",
+    )
+    synthetic_parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="Random seed for synthetic generation and simulation.",
+    )
 
     return parser
 
@@ -86,7 +193,30 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
-    return args.func(args)
+    mode: ProductMode = args.mode
+
+    if args.command == "check":
+        return cmd_check(mode)
+    if args.command == "run-pipeline":
+        return cmd_run_pipeline(mode)
+    if args.command == "run-dashboard":
+        return cmd_run_dashboard(mode)
+    if args.command == "test":
+        return cmd_test(mode)
+    if args.command == "run-synthetic":
+        return cmd_run_synthetic(
+            mode,
+            backend=args.backend,
+            players=args.players,
+            matches=args.matches,
+            draws=args.draws,
+            seed=args.seed,
+        )
+    if args.command == "tree":
+        return cmd_tree()
+
+    parser.error(f"Unknown command: {args.command}")
+    return 2
 
 
 if __name__ == "__main__":

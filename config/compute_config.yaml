@@ -1,17 +1,24 @@
 compute:
-  backend: auto
-  allow_gpu: true
-  cpu_fallback: true
-  max_workers: 4
-  batch_size: 4096
+  preferred_backend: auto
+  fallback_backend: cpu_numpy
 
-apple_metal:
-  backend_preference: mlx
-  enabled: true
-  require_native_arm_python: true
-  fail_hard: false
+  enable_gpu: true
+  allow_optional_metal_backend: true
+  fail_on_backend_error: false
 
-simulation:
-  monte_carlo_iterations: 5000
-  vectorized: true
+  monte_carlo_draws: 4000
   random_seed: 42
+  diagnostics_verbose: true
+
+  backend_preference_by_task:
+    vector_math: auto
+    simulation: auto
+
+  backends:
+    cpu_numpy:
+      enabled: true
+      device_label: CPU (NumPy)
+
+    apple_metal_mlx:
+      enabled: true
+      device_label: Apple Metal (MLX optional)

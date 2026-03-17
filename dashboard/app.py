@@ -1,71 +1,128 @@
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import pandas as pd
-import streamlit as st
+from dash import Dash, dcc, html
+import dash_ag_grid as dag
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SRC_DIR = REPO_ROOT / "src"
-if str(SRC_DIR) not in sys.path:
-    sys.path.insert(0, str(SRC_DIR))
-
-from tennis_analytics.pipeline import load_dashboard_payload
-from tennis_analytics.utils.config import load_all_configs
+from tennis_analytics.pipeline import run_pipeline
+from tennis_analytics.utils.config import load_app_config
+from tennis_analytics.utils.logging import configure_logging
 
 
-def main() -> None:
-    configs = load_all_configs(REPO_ROOT)
-    payload = load_dashboard_payload(REPO_ROOT)
+def _records(df: pd.DataFrame) -> list[dict]:
+    if df.empty:
+        return []
+    return df.where(pd.notna(df), None).to_dict(orient="records")
 
-    st.set_page_config(page_title="Tennis Analytics Dashboard", layout="wide")
-    st.title(configs["app"]["dashboard"]["title"])
-    st.caption("Scaffold dashboard using mock data through the ingestion -> processing -> analytics -> model pipeline.")
 
-    matches = payload["matches"]
-    if not matches:
-        st.warning("No matches available.")
-        return
+def _grid(df: pd.DataFrame, grid_id: str, height: str = "280px"):
+    if df.empty and len(df.columns) == 0:
+        return html.Div("Empty table.")
 
-    labels = [entry["scorecard"]["title"] for entry in matches]
-    selected_label = st.sidebar.selectbox("Select live match", options=labels)
-    selected = matches[labels.index(selected_label)]
+    return dag.AgGrid(
+        id=grid_id,
+        columnDefs=[{"field": col, "sortable": True, "filter": True, "resizable": True} for col in df.columns],
+        rowData=_records(df),
+        defaultColDef={
+            "sortable": True,
+            "filter": True,
+            "resizable": True,
+            "floatingFilter": True,
+        },
+        dashGridOptions={"pagination": True, "paginationPageSize": 10},
+        className="ag-theme-alpine",
+        style={"height": height, "width": "100%"},
+    )
 
-    scorecard = selected["scorecard"]
-    context = selected["live_context"]
-    service_return = selected["service_return"]
-    pressure = selected["pressure"]
-    momentum = selected["momentum"]
-    momentum_series = selected["momentum_series"]
-    win_probability = selected["win_probability"]
 
-    top_left, top_right = st.columns([2, 1])
-    with top_left:
-        st.subheader(scorecard["title"])
-        st.write(scorecard["subtitle"])
-        st.metric("Score", scorecard["score"])
-        st.write({"game_score": scorecard["game_score"], "status": scorecard["status"], "surface": scorecard["surface"]})
-    with top_right:
-        if win_probability["available"]:
-            st.metric("Player A Win Probability", f"{win_probability['value']:.1%}")
-        else:
-            st.info(win_probability["detail"])
+def _build_layout():
+    config = load_app_config()
+    logger = configure_logging(config)
+    artifacts = run_pipeline(config, logger)
 
-    tabs = st.tabs(["Live Context", "Service & Return", "Pressure", "Momentum", "Debug"])
-    with tabs[0]:
-        st.json(context)
-    with tabs[1]:
-        st.dataframe(pd.DataFrame(service_return).T)
-    with tabs[2]:
-        st.json(pressure)
-    with tabs[3]:
-        chart_df = pd.DataFrame({"sequence": momentum_series["x"], "state": momentum_series["y"]})
-        st.line_chart(chart_df.set_index("sequence"))
-        st.json(momentum)
-    with tabs[4]:
-        st.json(selected)
+    diagnostics_summary = artifacts.diagnostics.summary_frame()
+    diagnostics_events = artifacts.diagnostics.events_frame()
 
+    table_sections = []
+    for name, df in artifacts.tables.items():
+        table_sections.append(
+            html.Div(
+                [
+                    html.H3(name),
+                    html.P(f"rows={df.shape[0]} | cols={df.shape[1]}"),
+                    _grid(df, f"grid-{name}"),
+                ],
+                style={"marginBottom": "32px"},
+            )
+        )
+
+    diagnostics_sections = [
+        html.H3("Diagnostics Summary"),
+        _grid(diagnostics_summary, "diagnostics-summary"),
+        html.H3("Event Log"),
+        _grid(diagnostics_events, "diagnostics-events"),
+    ]
+
+    if config.app.product_mode == "test" or config.app.dashboard.enable_diagnostics_panel:
+        for idx, item in enumerate(artifacts.diagnostics.tables):
+            head_df = pd.DataFrame(item.head, columns=item.columns)
+            tail_df = pd.DataFrame(item.tail, columns=item.columns)
+
+            diagnostics_sections.append(
+                html.Details(
+                    [
+                        html.Summary(
+                            f"{item.stage} :: {item.operation} :: {item.name} "
+                            f"(rows={item.rows}, cols={item.cols})"
+                        ),
+                        html.P(f"notes={item.notes}"),
+                        html.H4("Head"),
+                        _grid(head_df, f"diag-head-{idx}", height="220px"),
+                        html.H4("Tail"),
+                        _grid(tail_df, f"diag-tail-{idx}", height="220px"),
+                    ],
+                    style={"marginBottom": "24px"},
+                )
+            )
+
+    return html.Div(
+        [
+            html.H1(config.app.name),
+            html.P(
+                f"mode={config.app.product_mode} | framework={config.app.dashboard.framework}"
+            ),
+            html.Progress(
+                value=100,
+                max=100,
+                style={"width": "100%", "height": "20px", "marginBottom": "12px"},
+            ),
+            html.Small(
+                "Pipeline progress is shown live in the CLI; this bar represents the completed refresh state rendered in the dashboard."
+            ),
+            dcc.Tabs(
+                [
+                    dcc.Tab(label="Tables", children=table_sections),
+                    dcc.Tab(label="Diagnostics", children=diagnostics_sections),
+                ]
+            ),
+        ],
+        style={"padding": "24px", "fontFamily": "Arial, sans-serif"},
+    )
+
+
+def create_app() -> Dash:
+    app = Dash(__name__, suppress_callback_exceptions=True)
+    app.title = "Tennis Analytics Dashboard"
+    app.layout = dcc.Loading(children=_build_layout(), type="default")
+    return app
+
+
+app = create_app()
 
 if __name__ == "__main__":
-    main()
+    config = load_app_config()
+    app.run(
+        host=config.app.dashboard.host,
+        port=config.app.dashboard.port,
+        debug=config.app.product_mode != "prod",
+    )

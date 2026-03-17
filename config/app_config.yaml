@@ -1,13 +1,62 @@
 app:
   name: tennis-analytics-dashboard
-  environment: development
-  log_level: INFO
-  timezone: Europe/London
+  environment: local
+  product_mode: dev
+  diagnostics_dir: data/cache/diagnostics
 
-dashboard:
-  framework: streamlit
-  title: Tennis Analytics Dashboard
-  refresh_interval_seconds: 30
-  preserve_live_context: true
-  default_page: live_match
-  show_debug_panels: false
+  dashboard:
+    framework: dash
+    host: 127.0.0.1
+    port: 8050
+    refresh_interval_seconds: 15
+    enable_diagnostics_panel: true
+    show_loading_bars: true
+
+modes:
+  dev:
+    log_level: DEBUG
+    diagnostics_level: detailed
+    emit_table_previews: true
+    preview_head_rows: 5
+    preview_tail_rows: 5
+    show_shape: true
+    show_columns: true
+    show_dtypes: true
+    show_nulls: true
+    show_samples: true
+    echo_transform_results: true
+    persist_diagnostics: false
+    fail_fast: false
+    show_progress: true
+
+  test:
+    log_level: DEBUG
+    diagnostics_level: exhaustive
+    emit_table_previews: true
+    preview_head_rows: 8
+    preview_tail_rows: 8
+    show_shape: true
+    show_columns: true
+    show_dtypes: true
+    show_nulls: true
+    show_samples: true
+    echo_transform_results: true
+    persist_diagnostics: true
+    fail_fast: true
+    show_progress: true
+
+  prod:
+    log_level: INFO
+    diagnostics_level: standard
+    emit_table_previews: false
+    preview_head_rows: 3
+    preview_tail_rows: 3
+    show_shape: true
+    show_columns: false
+    show_dtypes: false
+    show_nulls: false
+    show_samples: false
+    echo_transform_results: false
+    persist_diagnostics: false
+    fail_fast: false
+    show_progress: true

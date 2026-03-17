@@ -1,32 +1,37 @@
-data_paths:
-  raw: data/raw
-  interim: data/interim
-  processed: data/processed
-  cache: data/cache
+data:
+  default_source: mock
 
-sources:
-  live_match_state:
-    provider: mock
-    polling_interval_seconds: 15
-    enabled: true
-  tournament_metadata:
-    provider: mock
-    polling_interval_seconds: 3600
-    enabled: true
-  player_context:
-    provider: mock
-    polling_interval_seconds: 3600
-    enabled: true
-  historical_matches:
-    provider: mock
-    polling_interval_seconds: 86400
-    enabled: true
-  comparative_support:
-    provider: mock
-    polling_interval_seconds: 86400
-    enabled: true
+  supported_tours:
+    - ATP
+    - WTA
 
-cache:
-  enabled: true
-  ttl_seconds: 300
-  reuse_processed_data: true
+  supported_resolutions:
+    - match_snapshot
+    - game
+    - point
+
+  source_categories:
+    - live_match_state
+    - tournament_metadata
+    - player_context
+    - historical_match_data
+    - analytical_support_data
+
+  sources:
+    mock:
+      enabled: true
+      malformed_variant: none
+      latency_ms: 0
+      refresh_interval_seconds: 15
+      cache_enabled: false
+
+    future_live_source:
+      enabled: false
+      refresh_interval_seconds: 15
+      cache_enabled: true
+
+  paths:
+    raw_dir: data/raw
+    interim_dir: data/interim
+    processed_dir: data/processed
+    cache_dir: data/cache
