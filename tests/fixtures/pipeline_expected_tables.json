@@ -1,0 +1,185 @@
+{
+  "required_tables": [
+    "raw_players",
+    "raw_tournaments",
+    "raw_live_matches",
+    "raw_game_states",
+    "raw_point_events",
+    "raw_historical_player_matches",
+    "raw_head_to_head",
+    "ingestion_issues",
+    "ingestion_metadata",
+    "player_entities",
+    "tournament_entities",
+    "match_entities",
+    "live_match_state",
+    "historical_match_summary",
+    "derived_metric_inputs",
+    "processing_quality_flags",
+    "processing_schema_report",
+    "processing_validation_issues",
+    "compute_backend_status",
+    "tournament_context",
+    "live_context_summary",
+    "service_return_summary",
+    "pressure_summary",
+    "momentum_detail",
+    "momentum_summary",
+    "player_form_summary",
+    "surface_summary",
+    "head_to_head_summary",
+    "historical_comparison_summary",
+    "serve_return_ratings",
+    "expected_points_profile",
+    "form_index_model",
+    "surface_elo_summary",
+    "clutch_performance_model",
+    "style_classification",
+    "live_win_probability",
+    "match_outcome_prediction",
+    "live_scorecards",
+    "tournament_scorecards",
+    "momentum_chart_data",
+    "momentum_badges",
+    "probability_scorecards",
+    "probability_band_table",
+    "comparison_matrix",
+    "style_matchup_summary",
+    "head_to_head_display",
+    "form_trend_table",
+    "surface_trend_table",
+    "historical_timeline_table"
+  ],
+  "required_columns": {
+    "player_entities": [
+      "player_id",
+      "player_name",
+      "canonical_player_slug",
+      "quality_flag_count"
+    ],
+    "match_entities": [
+      "match_id",
+      "tournament_id",
+      "player_a_name",
+      "player_b_name",
+      "score_snapshot",
+      "resolution_available_point"
+    ],
+    "live_context_summary": [
+      "match_id",
+      "leader_name",
+      "context_priority",
+      "pressure_score_visible"
+    ],
+    "service_return_summary": [
+      "match_id",
+      "player_id",
+      "serve_points_won_pct",
+      "return_points_won_pct"
+    ],
+    "pressure_summary": [
+      "match_id",
+      "player_id",
+      "overall_clutch_index"
+    ],
+    "momentum_summary": [
+      "match_id",
+      "player_a_last_5_share",
+      "current_streak_length"
+    ],
+    "player_form_summary": [
+      "player_id",
+      "form_index",
+      "current_streak"
+    ],
+    "surface_summary": [
+      "player_id",
+      "surface",
+      "surface_win_rate"
+    ],
+    "head_to_head_summary": [
+      "pair_key",
+      "matches_played",
+      "favored_player_name"
+    ],
+    "historical_comparison_summary": [
+      "match_id",
+      "form_edge_a_minus_b",
+      "surface_edge_a_minus_b",
+      "h2h_edge_a_minus_b"
+    ],
+    "serve_return_ratings": [
+      "player_id",
+      "serve_rating",
+      "return_rating",
+      "combined_rating"
+    ],
+    "expected_points_profile": [
+      "player_id",
+      "expected_serve_points_won_pct",
+      "expected_return_points_won_pct"
+    ],
+    "form_index_model": [
+      "player_id",
+      "adjusted_form_rating",
+      "form_state"
+    ],
+    "surface_elo_summary": [
+      "player_id",
+      "surface_elo_rating"
+    ],
+    "clutch_performance_model": [
+      "player_id",
+      "clutch_rating",
+      "clutch_state"
+    ],
+    "style_classification": [
+      "match_id",
+      "player_id",
+      "style_classification",
+      "availability_state"
+    ],
+    "live_win_probability": [
+      "match_id",
+      "player_a_win_probability",
+      "player_b_win_probability",
+      "compute_backend"
+    ],
+    "match_outcome_prediction": [
+      "match_id",
+      "predicted_winner_name",
+      "confidence_label"
+    ],
+    "live_scorecards": [
+      "match_id",
+      "scoreline_display",
+      "favorite_name"
+    ],
+    "tournament_scorecards": [
+      "tournament_id",
+      "tournament_name",
+      "coverage_label"
+    ],
+    "probability_band_table": [
+      "match_id",
+      "player_name",
+      "win_probability",
+      "ci_low",
+      "ci_high"
+    ],
+    "comparison_matrix": [
+      "match_id",
+      "metric_name",
+      "edge_to_player_a"
+    ],
+    "form_trend_table": [
+      "player_id",
+      "form_rank_within_tour"
+    ],
+    "historical_timeline_table": [
+      "player_id",
+      "match_index",
+      "rolling_win_rate_3"
+    ]
+  }
+}

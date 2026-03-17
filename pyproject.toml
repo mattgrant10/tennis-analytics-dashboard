@@ -21,7 +21,9 @@ classifiers = [
   "License :: Other/Proprietary License",
   "Operating System :: OS Independent",
 ]
-dependencies = []
+dependencies = [
+    "pandas-stubs~=2.3.3",
+]
 
 [project.optional-dependencies]
 base = []

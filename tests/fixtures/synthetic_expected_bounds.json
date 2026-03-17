@@ -1,0 +1,16 @@
+{
+  "player_a_win_probability_min": 0.02,
+  "player_a_win_probability_max": 0.98,
+  "ci_width_max": 0.12,
+  "competitive_match_share_min": 0.0,
+  "competitive_match_share_max": 1.0,
+  "allowed_probability_bands": [
+    "clear_edge_player_a",
+    "competitive_range",
+    "clear_edge_player_b"
+  ],
+  "allowed_backends": [
+    "cpu_numpy",
+    "apple_metal_mlx"
+  ]
+}

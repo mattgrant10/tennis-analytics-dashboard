@@ -1,3 +1,51 @@
+---
+
+## File 9
+
+- **File name:** `architecture.md`
+- **Folder:** `docs`
+- **Full path:** `docs/architecture.md`
+- **Action:** Replace existing file
+- **What this file does:** Documents the final runtime architecture, layer boundaries, and execution sequence.
+
+```markdown
+# Architecture
+
+## Overview
+
+The repository implements a layered internal tennis analytics system with strict separation between:
+
+1. data ingestion
+2. data processing and normalization
+3. analytics
+4. models
+5. compute execution
+6. visualization preparation
+7. dashboard rendering
+8. testing and diagnostics
+
+This separation exists to keep source volatility from infecting the rest of the system.
+
+---
+
+## Layered execution path
+
+```text
+external source
+→ data_ingestion
+→ raw tables
+→ data_processing
+→ canonical processed tables
+→ analytics
+→ descriptive summaries
+→ models
+→ inferential outputs
+→ visualizations
+→ dashboard-ready tables
+→ dashboard/app.py
+
+----
+
 # Architecture Notes
 
 ## Core design principles
