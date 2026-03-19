@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+from importlib.util import find_spec
+
 import numpy as np
 
 from tennis_analytics.compute.backends import ComputeBackend
@@ -9,6 +12,15 @@ class AppleMetalMLXBackend(ComputeBackend):
     name = "apple_metal_mlx"
     device_label = "Apple Metal (MLX optional)"
 
+    @staticmethod
+    def _enabled() -> bool:
+        return os.getenv("TENNIS_ANALYTICS_ENABLE_MLX", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }
+
     def _import_mlx(self):
         try:
             import mlx.core as mx  # type: ignore
@@ -17,11 +29,21 @@ class AppleMetalMLXBackend(ComputeBackend):
         return mx
 
     def is_available(self) -> tuple[bool, str]:
+        if not self._enabled():
+            return (
+                False,
+                "MLX backend disabled by default. Set TENNIS_ANALYTICS_ENABLE_MLX=1 to opt in.",
+            )
+
         try:
-            self._import_mlx()
+            mlx_spec = find_spec("mlx.core")
         except Exception as exc:  # pragma: no cover - environment dependent
-            return False, str(exc)
-        return True, "MLX backend import succeeded."
+            return False, f"MLX spec lookup failed: {exc}"
+
+        if mlx_spec is None:
+            return False, "MLX package not installed."
+
+        return True, "MLX package detected and explicitly enabled."
 
     def sigmoid(self, values: np.ndarray) -> np.ndarray:
         mx = self._import_mlx()

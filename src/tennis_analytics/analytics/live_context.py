@@ -6,9 +6,16 @@ import pandas as pd
 from tennis_analytics.utils.diagnostics import DiagnosticsCollector
 
 
+def _safe_number(value: object) -> float:
+    numeric = pd.to_numeric(pd.Series([value]), errors="coerce").iloc[0]
+    if pd.isna(numeric):
+        return 0.0
+    return float(numeric)
+
+
 def _leader_name(row: pd.Series) -> str | None:
-    set_delta = (row.get("sets_a") or 0) - (row.get("sets_b") or 0)
-    game_delta = (row.get("games_a") or 0) - (row.get("games_b") or 0)
+    set_delta = _safe_number(row.get("sets_a")) - _safe_number(row.get("sets_b"))
+    game_delta = _safe_number(row.get("games_a")) - _safe_number(row.get("games_b"))
 
     if set_delta > 0:
         return row.get("player_a_name")

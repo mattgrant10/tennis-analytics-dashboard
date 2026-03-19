@@ -1,0 +1,23 @@
+{
+  "name": "sofascore-ts-scraper",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "scrape": "tsx src/cli.ts",
+    "scrape:fixtures": "tsx src/cli.ts --fixture-mode --fixtures-dir ../../tests/fixtures"
+  },
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "fast-xml-parser": "^4.5.3",
+    "playwright": "^1.53.2",
+    "yargs": "^17.7.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/yargs": "^17.0.33",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

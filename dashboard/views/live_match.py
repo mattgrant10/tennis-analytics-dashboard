@@ -1,4 +1,4 @@
-"""Placeholder live-match view for future view decomposition."""
+"""Live match view for probability, momentum, and Matt-adjusted analysis."""
 from __future__ import annotations
 
 import pandas as pd
@@ -169,7 +169,7 @@ def render_live_match_view(
     if not selected_matt_summary.empty:
         row = selected_matt_summary.iloc[0]
         matt_metrics = [
-            ("Base win probability", f"{float(row.get('base_win_probability', 0.0)):.1%}"),
+            ("Base probability", f"{float(row.get('base_win_probability', 0.0)):.1%}"),
             (
                 "Matt adjusted probability",
                 f"{float(row.get('matt_adjusted_probability', 0.0)):.1%}",
@@ -178,8 +178,14 @@ def render_live_match_view(
                 "Adjustment",
                 f"{float(row.get('probability_adjustment', 0.0)):+.2%}",
             ),
+            ("Direction", row.get("adjustment_direction")),
             ("Dominant driver", row.get("dominant_component")),
             ("Confidence", row.get("confidence_label")),
+            ("Risk", row.get("risk_label")),
+            (
+                "Coverage",
+                f"{int(row.get('data_coverage', 0))}/10",
+            ),
         ]
 
     return html.Div(
@@ -196,12 +202,16 @@ def render_live_match_view(
                 selected_probability_band,
                 panel_id_prefix=f"live-probability-{selected_match_id}",
             ),
+            html.Div(
+                "Matt-adjusted overlay",
+                style={**SECTION_TITLE_STYLE, "marginTop": "18px"},
+            ),
             build_metric_strip(matt_metrics) if matt_metrics else html.Div(),
             build_dataframe_panel(
                 "Matt-adjusted component breakdown",
                 selected_matt_components,
                 panel_id=f"matt-components-{selected_match_id}",
-                subtitle="Per-component contributions to the Matt adjusted score.",
+                subtitle="Per-component raw signal, normalized signal, and weighted contribution to MAS/MAP.",
                 height="240px",
             ),
             prediction_panel,

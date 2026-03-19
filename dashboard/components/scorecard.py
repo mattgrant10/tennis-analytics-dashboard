@@ -4,6 +4,7 @@ import pandas as pd
 from dash import html
 
 from dashboard.theme import (
+    BUTTON_STYLE,
     CARD_HIGHLIGHT_STYLE,
     CARD_STYLE,
     COLORS,
@@ -35,6 +36,19 @@ def _pill(text: str) -> html.Span:
     return html.Span(
         text,
         style=PILL_STYLE,
+    )
+
+
+def _action_button(text: str, button_id: dict) -> html.Button:
+    return html.Button(
+        text,
+        id=button_id,
+        n_clicks=0,
+        style={
+            **BUTTON_STYLE,
+            "padding": "8px 12px",
+            "fontSize": "12px",
+        },
     )
 
 
@@ -121,6 +135,46 @@ def build_match_scorecards(
                         ],
                         style={"marginTop": "8px"},
                     ),
+                    html.Div(
+                        [
+                            _action_button(
+                                "Open Live",
+                                {
+                                    "type": "match-select-button",
+                                    "match_id": row["match_id"],
+                                    "tour": row["tour"],
+                                    "tournament_id": row["tournament_id"],
+                                    "target_tab": "live",
+                                },
+                            ),
+                            _action_button(
+                                "Comparison",
+                                {
+                                    "type": "match-select-button",
+                                    "match_id": row["match_id"],
+                                    "tour": row["tour"],
+                                    "tournament_id": row["tournament_id"],
+                                    "target_tab": "comparison",
+                                },
+                            ),
+                            _action_button(
+                                "Historical",
+                                {
+                                    "type": "match-select-button",
+                                    "match_id": row["match_id"],
+                                    "tour": row["tour"],
+                                    "tournament_id": row["tournament_id"],
+                                    "target_tab": "historical",
+                                },
+                            ),
+                        ],
+                        style={
+                            "display": "flex",
+                            "gap": "8px",
+                            "flexWrap": "wrap",
+                            "marginTop": "12px",
+                        },
+                    ),
                 ],
                 style=_MATCH_CARD_HIGHLIGHT_STYLE if is_highlighted else _MATCH_CARD_STYLE,
             )
@@ -187,6 +241,20 @@ def build_tournament_scorecards(
                             ),
                         ],
                         style={"marginTop": "10px"},
+                    ),
+                    html.Div(
+                        [
+                            _action_button(
+                                "Open Tournament",
+                                {
+                                    "type": "tournament-select-button",
+                                    "tour": row["tour"],
+                                    "tournament_id": row["tournament_id"],
+                                    "target_tab": "tournament",
+                                },
+                            )
+                        ],
+                        style={"marginTop": "12px"},
                     ),
                 ],
                 style=_TOURNAMENT_CARD_STYLE,

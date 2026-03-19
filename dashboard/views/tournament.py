@@ -1,4 +1,4 @@
-"""Placeholder tournament view for future view decomposition."""
+"""Tournament view for scorecards and live-context drill-down."""
 from __future__ import annotations
 
 import pandas as pd

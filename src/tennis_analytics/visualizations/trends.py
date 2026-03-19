@@ -27,8 +27,8 @@ def build_trend_visual_tables(
     form_trend_table = player_form_summary.copy()
     form_trend_table["form_rank_within_tour"] = (
         form_trend_table.groupby("tour")["form_index"]
-        .rank(ascending=False, method="dense")
-        .astype(int)
+        .rank(ascending=False, method="dense", na_option="bottom")
+        .astype("Int64")
     )
     form_trend_table["streak_direction"] = np.select(
         [
@@ -61,8 +61,8 @@ def build_trend_visual_tables(
     surface_trend_table = surface_summary.copy()
     surface_trend_table["surface_rank_within_tour_surface"] = (
         surface_trend_table.groupby(["tour", "surface"])["surface_win_rate"]
-        .rank(ascending=False, method="dense")
-        .astype(int)
+        .rank(ascending=False, method="dense", na_option="bottom")
+        .astype("Int64")
     )
     surface_trend_table = surface_trend_table[
         [

@@ -7,6 +7,7 @@ from dashboard.components.scorecard import (
     build_match_scorecards,
     build_tournament_scorecards,
 )
+from dashboard.components.stat_panel import build_dataframe_panel
 from dashboard.views import (
     render_historical_view,
     render_home_view,
@@ -38,10 +39,26 @@ def test_core_dashboard_components_render_with_pipeline_data(pipeline_artifacts)
         mode_label="test",
         refresh_seconds=15,
     ) is not None
-    assert build_match_scorecards(live_scorecards, max_cards=1) is not None
-    assert build_tournament_scorecards(tables["tournament_scorecards"], max_cards=2) is not None
+    match_cards = build_match_scorecards(live_scorecards, max_cards=1)
+    tournament_cards = build_tournament_scorecards(tables["tournament_scorecards"], max_cards=2)
+
+    assert match_cards is not None
+    assert tournament_cards is not None
     assert build_live_context_panel(live_context) is not None
     assert build_probability_panel(probability_scorecards, probability_band_table) is not None
+    assert build_dataframe_panel(
+        "Live context snapshot",
+        live_context,
+        panel_id="test-live-context-panel",
+        height="220px",
+    ) is not None
+
+    match_action_labels = [button.children for button in match_cards.children[0].children[-1].children]
+    tournament_action_labels = [
+        button.children for button in tournament_cards.children[0].children[-1].children
+    ]
+    assert match_action_labels == ["Open Live", "Comparison", "Historical"]
+    assert tournament_action_labels == ["Open Tournament"]
 
 
 def test_dashboard_views_render_with_pipeline_data(pipeline_artifacts):
@@ -53,6 +70,7 @@ def test_dashboard_views_render_with_pipeline_data(pipeline_artifacts):
     home_view = render_home_view(
         tournament_scorecards=tables["tournament_scorecards"],
         live_scorecards=tables["live_scorecards"],
+        matt_adjusted_summary=tables["matt_adjusted_summary"],
         compute_backend_status=tables["compute_backend_status"],
     )
     live_view = render_live_match_view(

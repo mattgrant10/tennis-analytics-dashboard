@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from typing import Iterable
 
-import dash_ag_grid as dag
 import pandas as pd
-from dash import dcc, html
+from dash import dcc, html, dash_table
 
 from dashboard.theme import (
+    COLORS,
     METRIC_CARD_STYLE,
     METRIC_LABEL_STYLE,
     METRIC_VALUE_STYLE,
@@ -19,6 +19,11 @@ from dashboard.theme import (
 _PANEL_STYLE = PANEL_STYLE
 _SUBTITLE_STYLE = PANEL_SUBTITLE_STYLE
 _TITLE_STYLE = PANEL_TITLE_STYLE
+
+try:
+    import dash_ag_grid as dag
+except ModuleNotFoundError:  # pragma: no cover - optional dependency
+    dag = None
 
 
 def _records(df: pd.DataFrame) -> list[dict]:
@@ -41,6 +46,42 @@ def _grid(
         return html.Div(
             "No data available.",
             style={"color": PANEL_SUBTITLE_STYLE["color"], "padding": "8px 0"},
+        )
+
+    if dag is None:
+        return dash_table.DataTable(
+            id=grid_id,
+            columns=[{"name": str(col), "id": str(col)} for col in df.columns],
+            data=_records(df),
+            page_size=page_size,
+            sort_action="native",
+            filter_action="native",
+            style_table={
+                "height": height,
+                "overflowX": "auto",
+                "overflowY": "auto",
+                "border": f"1px solid {COLORS['border']}",
+                "borderRadius": "12px",
+            },
+            style_header={
+                "backgroundColor": COLORS["panel_alt"],
+                "color": COLORS["text_primary"],
+                "fontWeight": "700",
+                "border": f"1px solid {COLORS['border']}",
+            },
+            style_cell={
+                "backgroundColor": COLORS["panel"],
+                "color": COLORS["text_primary"],
+                "border": f"1px solid {COLORS['border']}",
+                "fontFamily": "inherit",
+                "fontSize": "12px",
+                "padding": "8px",
+                "textAlign": "left",
+                "minWidth": "110px",
+                "maxWidth": "320px",
+                "whiteSpace": "normal",
+                "height": "auto",
+            },
         )
 
     return dag.AgGrid(

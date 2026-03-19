@@ -51,6 +51,37 @@ data:
       fixture_mode: false
       fixture_dir:
 
+    typescript_scrape:
+      enabled: true
+      provider: sofascore_tennis_typescript
+      malformed_variant: none
+      refresh_interval_seconds: 20
+      cache_enabled: false
+      request_timeout_seconds: 20
+      user_agent: tennis-analytics-dashboard-typescript/0.1 (+local research scraper)
+      robots_url: https://www.sofascore.com/robots.txt
+      landing_urls:
+        - https://www.sofascore.com/tennis
+      sitemap_urls:
+        - https://www.sofascore.com/sitemaps/en_sitemap_events_index.xml.gz
+        - https://www.sofascore.com/sitemaps/en_sitemap_players_index.xml.gz
+        - https://www.sofascore.com/sitemaps/en_sitemap_tournaments_index.xml.gz
+      prefer_sitemaps: true
+      max_sitemap_children: 2
+      max_tournament_urls: 6
+      max_player_urls: 8
+      max_match_urls: 8
+      fixture_mode: false
+      fixture_dir: tests/fixtures
+      workspace_dir: tools/sofascore-ts-scraper
+      node_command: node
+      npm_command: npm
+      npm_script: scrape
+      build_before_run: false
+      browser_mode: true
+      browser_headless: true
+      browser_wait_ms: 4000
+
     future_live_source:
       enabled: false
       refresh_interval_seconds: 15

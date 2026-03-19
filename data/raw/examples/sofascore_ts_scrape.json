@@ -1,0 +1,93 @@
+{
+  "generated_at": "2026-03-19T08:48:32.852Z",
+  "provider_name": "sofascore_tennis_typescript",
+  "metadata": {
+    "landing_urls": [],
+    "sitemap_urls": [],
+    "discovered_target_counts": {
+      "tournament": 1,
+      "player": 1,
+      "match": 1
+    },
+    "returned_table_row_counts": {
+      "raw_players": 1,
+      "raw_tournaments": 1,
+      "raw_live_matches": 1,
+      "raw_game_states": 1,
+      "raw_point_events": 0,
+      "raw_historical_player_matches": 1,
+      "raw_head_to_head": 0
+    },
+    "fixture_mode": true
+  },
+  "tables": {
+    "raw_players": [
+      {
+        "player_id": "sofascore_player_186312",
+        "player_name": "Elena Rybakina",
+        "tour": "WTA",
+        "ranking": 2,
+        "handedness": null
+      }
+    ],
+    "raw_tournaments": [
+      {
+        "tournament_id": "sofascore_tournament_2487",
+        "tournament_name": "Indian Wells",
+        "tour": "ATP",
+        "surface": "hard",
+        "round": "TOURNAMENT",
+        "is_live": true
+      }
+    ],
+    "raw_live_matches": [
+      {
+        "match_id": "sofascore_match_TAvsmBzb",
+        "tournament_id": "sofascore_tournament_10777",
+        "tour": "WTA",
+        "surface": "hard",
+        "round": "SEMIFINALS",
+        "player_a_id": "sofascore_player_186312",
+        "player_b_id": "sofascore_player_46110",
+        "sets_a": 2,
+        "sets_b": 0,
+        "games_a": 6,
+        "games_b": 4,
+        "set_score": "7-5, 6-4",
+        "game_score": "2-0",
+        "status": "SCHEDULED"
+      }
+    ],
+    "raw_game_states": [
+      {
+        "match_id": "sofascore_match_TAvsmBzb",
+        "set_no": 2,
+        "game_no": 0,
+        "server": null,
+        "returner": null,
+        "points_in_game": 0,
+        "server_points_won": 0,
+        "aces": 0,
+        "double_faults": 0,
+        "break_points_faced": 0,
+        "break_points_saved": 0,
+        "last_score_state": "2-0"
+      }
+    ],
+    "raw_point_events": [],
+    "raw_historical_player_matches": [
+      {
+        "match_date": null,
+        "player_id": "sofascore_player_186312",
+        "opponent_id": "sofascore_player_aryna_sabalenka",
+        "tour": "WTA",
+        "surface": null,
+        "won": 0,
+        "aces": null,
+        "double_faults": null,
+        "first_serve_pct": null
+      }
+    ],
+    "raw_head_to_head": []
+  }
+}

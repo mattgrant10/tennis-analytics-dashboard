@@ -20,6 +20,19 @@ _COMPONENT_WEIGHTS = {
     "style_edge": 0.18,
 }
 
+_COMPONENT_LABELS = {
+    "form_edge": "Recent form",
+    "surface_edge": "Surface profile",
+    "h2h_edge": "Head-to-head",
+    "momentum_edge": "Momentum",
+    "pressure_edge": "Pressure and clutch",
+    "set_structure_edge": "Set structure",
+    "tiebreak_edge": "Tiebreak profile",
+    "break_pattern_edge": "Break pattern",
+    "fatigue_edge": "Workload and fatigue",
+    "style_edge": "Style matchup",
+}
+
 
 def _logit(p: float) -> float:
     p = float(np.clip(p, 1e-4, 1.0 - 1e-4))
@@ -28,6 +41,20 @@ def _logit(p: float) -> float:
 
 def _sigmoid(z: float) -> float:
     return 1.0 / (1.0 + math.exp(-z))
+
+
+def _numeric_column(df: pd.DataFrame, column: str) -> pd.Series:
+    if column not in df.columns:
+        return pd.Series(np.nan, index=df.index, dtype=float)
+    return pd.to_numeric(df[column], errors="coerce")
+
+
+def _direction_label(value: float) -> str:
+    if value > 0:
+        return "toward player A"
+    if value < 0:
+        return "toward player B"
+    return "neutral"
 
 
 def build_matt_adjusted_overlay(
@@ -63,18 +90,27 @@ def build_matt_adjusted_overlay(
                 "matt_adjusted_probability",
                 "probability_adjustment",
                 "dominant_component",
+                "dominant_component_key",
                 "confidence_label",
+                "risk_label",
                 "data_coverage",
+                "data_coverage_share",
+                "adjustment_direction",
             ]
         )
         empty_components = pd.DataFrame(
             columns=[
                 "match_id",
                 "component",
+                "component_label",
                 "raw_value",
                 "normalized_value",
                 "weight",
                 "contribution",
+                "abs_contribution",
+                "direction",
+                "is_observed",
+                "rank_within_match",
             ]
         )
         return {
@@ -157,46 +193,62 @@ def build_matt_adjusted_overlay(
     summary = summary.merge(workload_a, on="player_a_id", how="left")
     summary = summary.merge(workload_b, on="player_b_id", how="left", suffixes=("_a", "_b"))
 
-    summary["form_edge"] = (
-        pd.to_numeric(summary["form_edge_a_minus_b"], errors="coerce").fillna(0.0) / 20.0
-    )
-    summary["surface_edge"] = pd.to_numeric(
-        summary["surface_edge_a_minus_b"], errors="coerce"
-    ).fillna(0.0)
-    summary["h2h_edge"] = pd.to_numeric(
-        summary["h2h_edge_a_minus_b"], errors="coerce"
-    ).fillna(0.0)
-    summary["momentum_edge"] = (
-        pd.to_numeric(summary["player_a_last_5_share"], errors="coerce").fillna(0.5)
-        - 0.5
-    )
-    summary["pressure_edge"] = (
-        pd.to_numeric(summary["player_a_clutch_index"], errors="coerce").fillna(0.5)
-        - pd.to_numeric(summary["player_b_clutch_index"], errors="coerce").fillna(0.5)
-    )
-    summary["set_structure_edge"] = pd.to_numeric(
-        summary["set_structure_edge"], errors="coerce"
-    ).fillna(0.0)
-    summary["tiebreak_edge"] = pd.to_numeric(
-        summary["tiebreak_signal"], errors="coerce"
-    ).fillna(0.0)
-    summary["break_pattern_edge"] = (
-        pd.to_numeric(summary["player_a_break_pct"], errors="coerce").fillna(0.0)
-        - pd.to_numeric(summary["player_b_break_pct"], errors="coerce").fillna(0.0)
-    )
+    form_raw = _numeric_column(summary, "form_edge_a_minus_b")
+    surface_raw = _numeric_column(summary, "surface_edge_a_minus_b")
+    h2h_raw = _numeric_column(summary, "h2h_edge_a_minus_b")
+    momentum_raw = _numeric_column(summary, "player_a_last_5_share")
+    pressure_a_raw = _numeric_column(summary, "player_a_clutch_index")
+    pressure_b_raw = _numeric_column(summary, "player_b_clutch_index")
+    set_structure_raw = _numeric_column(summary, "set_structure_edge")
+    tiebreak_raw = _numeric_column(summary, "tiebreak_signal")
+    break_a_raw = _numeric_column(summary, "player_a_break_pct")
+    break_b_raw = _numeric_column(summary, "player_b_break_pct")
+    fatigue_a_raw = _numeric_column(summary, "matches_last_14d_a")
+    fatigue_b_raw = _numeric_column(summary, "matches_last_14d_b")
+    style_raw = _numeric_column(summary, "style_edge")
 
-    fatigue_col = "matches_last_14d"
-    if f"{fatigue_col}_a" not in summary.columns:
-        summary[f"{fatigue_col}_a"] = 0
-    if f"{fatigue_col}_b" not in summary.columns:
-        summary[f"{fatigue_col}_b"] = 0
-    summary["fatigue_edge"] = -(
-        pd.to_numeric(summary[f"{fatigue_col}_a"], errors="coerce").fillna(0.0)
-        - pd.to_numeric(summary[f"{fatigue_col}_b"], errors="coerce").fillna(0.0)
-    ) / 10.0
-    summary["style_edge"] = pd.to_numeric(
-        summary["style_edge"], errors="coerce"
-    ).fillna(0.0)
+    summary["form_edge_raw_value"] = form_raw.fillna(0.0)
+    summary["form_edge_available"] = form_raw.notna()
+    summary["form_edge"] = summary["form_edge_raw_value"] / 20.0
+
+    summary["surface_edge_raw_value"] = surface_raw.fillna(0.0)
+    summary["surface_edge_available"] = surface_raw.notna()
+    summary["surface_edge"] = summary["surface_edge_raw_value"]
+
+    summary["h2h_edge_raw_value"] = h2h_raw.fillna(0.0)
+    summary["h2h_edge_available"] = h2h_raw.notna()
+    summary["h2h_edge"] = summary["h2h_edge_raw_value"]
+
+    summary["momentum_edge_raw_value"] = momentum_raw.fillna(0.5)
+    summary["momentum_edge_available"] = momentum_raw.notna()
+    summary["momentum_edge"] = summary["momentum_edge_raw_value"] - 0.5
+
+    pressure_diff_raw = pressure_a_raw.fillna(0.5) - pressure_b_raw.fillna(0.5)
+    summary["pressure_edge_raw_value"] = pressure_diff_raw
+    summary["pressure_edge_available"] = pressure_a_raw.notna() & pressure_b_raw.notna()
+    summary["pressure_edge"] = summary["pressure_edge_raw_value"]
+
+    summary["set_structure_edge_raw_value"] = set_structure_raw.fillna(0.0)
+    summary["set_structure_edge_available"] = set_structure_raw.notna()
+    summary["set_structure_edge"] = summary["set_structure_edge_raw_value"]
+
+    summary["tiebreak_edge_raw_value"] = tiebreak_raw.fillna(0.0)
+    summary["tiebreak_edge_available"] = tiebreak_raw.notna()
+    summary["tiebreak_edge"] = summary["tiebreak_edge_raw_value"]
+
+    break_diff_raw = break_a_raw.fillna(0.0) - break_b_raw.fillna(0.0)
+    summary["break_pattern_edge_raw_value"] = break_diff_raw
+    summary["break_pattern_edge_available"] = break_a_raw.notna() & break_b_raw.notna()
+    summary["break_pattern_edge"] = summary["break_pattern_edge_raw_value"]
+
+    fatigue_diff_raw = fatigue_a_raw.fillna(0.0) - fatigue_b_raw.fillna(0.0)
+    summary["fatigue_edge_raw_value"] = fatigue_diff_raw
+    summary["fatigue_edge_available"] = fatigue_a_raw.notna() & fatigue_b_raw.notna()
+    summary["fatigue_edge"] = -(summary["fatigue_edge_raw_value"] / 10.0)
+
+    summary["style_edge_raw_value"] = style_raw.fillna(0.0)
+    summary["style_edge_available"] = style_raw.notna()
+    summary["style_edge"] = summary["style_edge_raw_value"]
 
     component_columns = [
         "form_edge",
@@ -222,6 +274,8 @@ def build_matt_adjusted_overlay(
 
         for component in component_columns:
             value = float(getattr(row, component, 0.0))
+            raw_value = float(getattr(row, f"{component}_raw_value", 0.0))
+            observed = bool(getattr(row, f"{component}_available", False))
             weight = _COMPONENT_WEIGHTS[component]
             contribution = weight * value
             total += contribution
@@ -229,10 +283,14 @@ def build_matt_adjusted_overlay(
                 {
                     "match_id": row.match_id,
                     "component": component,
-                    "raw_value": value,
+                    "component_label": _COMPONENT_LABELS[component],
+                    "raw_value": raw_value,
                     "normalized_value": value,
                     "weight": weight,
                     "contribution": contribution,
+                    "abs_contribution": abs(contribution),
+                    "direction": _direction_label(contribution),
+                    "is_observed": observed,
                 }
             )
 
@@ -251,28 +309,35 @@ def build_matt_adjusted_overlay(
 
     if not components_df.empty:
         dominant = (
-            components_df.assign(abs_contribution=lambda d: d["contribution"].abs())
+            components_df[components_df["is_observed"]]
             .sort_values(["match_id", "abs_contribution"], ascending=[True, False])
             .groupby("match_id")
-            .head(1)[["match_id", "component"]]
+            .head(1)[["match_id", "component", "component_label"]]
         )
         summary = summary.merge(
-            dominant.rename(columns={"component": "dominant_component"}),
+            dominant.rename(
+                columns={
+                    "component": "dominant_component_key",
+                    "component_label": "dominant_component",
+                }
+            ),
             on="match_id",
             how="left",
         )
     else:
         summary["dominant_component"] = None
+        summary["dominant_component_key"] = None
 
-    coverage_counts = components_df.groupby("match_id")["normalized_value"].apply(
-        lambda s: int(s.notna().sum())
-    )
+    coverage_counts = components_df.groupby("match_id")["is_observed"].sum().astype(int)
     summary = summary.merge(
         coverage_counts.rename("data_coverage"),
         on="match_id",
         how="left",
     )
     summary["data_coverage"] = summary["data_coverage"].fillna(0).astype(int)
+    summary["data_coverage_share"] = (
+        summary["data_coverage"] / max(len(component_columns), 1)
+    ).round(2)
     summary["confidence_label"] = np.select(
         [
             summary["data_coverage"] >= 8,
@@ -284,6 +349,42 @@ def build_matt_adjusted_overlay(
         ],
         default="low",
     )
+    summary["adjustment_direction"] = np.select(
+        [
+            summary["probability_adjustment"] > 0.01,
+            summary["probability_adjustment"] < -0.01,
+        ],
+        [
+            "toward player A",
+            "toward player B",
+        ],
+        default="neutral",
+    )
+    summary["risk_label"] = np.select(
+        [
+            (summary["confidence_label"] == "low")
+            | (summary["probability_adjustment"].abs() >= 0.08),
+            (summary["confidence_label"] == "medium")
+            | (summary["probability_adjustment"].abs() >= 0.04),
+        ],
+        [
+            "elevated",
+            "watch",
+        ],
+        default="stable",
+    )
+
+    if not components_df.empty:
+        components_df["rank_within_match"] = (
+            components_df.sort_values(["match_id", "abs_contribution"], ascending=[True, False])
+            .groupby("match_id")
+            .cumcount()
+            .add(1)
+        )
+        components_df = components_df.sort_values(
+            ["match_id", "abs_contribution", "component_label"],
+            ascending=[True, False, True],
+        ).reset_index(drop=True)
 
     output_summary = summary[
         [
@@ -297,8 +398,12 @@ def build_matt_adjusted_overlay(
             "matt_adjusted_probability",
             "probability_adjustment",
             "dominant_component",
+            "dominant_component_key",
             "confidence_label",
+            "risk_label",
             "data_coverage",
+            "data_coverage_share",
+            "adjustment_direction",
         ]
     ].rename(columns={"player_a_win_probability": "base_win_probability"})
 

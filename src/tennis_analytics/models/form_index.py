@@ -19,6 +19,23 @@ def build_form_index_model(
         )
 
     df = player_form_summary.copy()
+    if df.empty:
+        return pd.DataFrame(
+            columns=[
+                "player_id",
+                "player_name",
+                "tour",
+                "form_index",
+                "current_streak",
+                "form_index_z",
+                "streak_bonus",
+                "adjusted_form_rating",
+                "form_state",
+            ]
+        )
+
+    df["form_index"] = pd.to_numeric(df["form_index"], errors="coerce")
+    df["current_streak"] = pd.to_numeric(df["current_streak"], errors="coerce")
 
     grouped = df.groupby("tour")["form_index"]
     tour_mean = grouped.transform("mean")

@@ -10,7 +10,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import pandas as pd
-from dash import Dash, Input, Output, State, callback_context, dcc, html
+from dash import ALL, Dash, Input, Output, State, callback_context, dcc, html
 
 from dashboard.components import (
     build_filter_bar,
@@ -35,6 +35,7 @@ from dashboard.views import (
     render_tournament_view,
 )
 from tennis_analytics.compute.synthetic import build_synthetic_simulation_bundle
+from tennis_analytics.data_ingestion.config import load_data_config
 from tennis_analytics.pipeline import run_pipeline
 from tennis_analytics.utils.config import load_app_config
 from tennis_analytics.utils.diagnostics import DiagnosticsCollector
@@ -59,6 +60,11 @@ def _safe_id(name: str) -> str:
 
 def _current_source_mode() -> str:
     return os.getenv("TENNIS_ANALYTICS_DASHBOARD_SOURCE", "pipeline").strip().lower()
+
+
+def _current_ingestion_provider() -> str:
+    configured = load_data_config().data.default_source
+    return os.getenv("TENNIS_ANALYTICS_SOURCE_PROVIDER", configured).strip().lower()
 
 
 def _serialize_frame(df: pd.DataFrame) -> dict:
@@ -94,7 +100,8 @@ def _deserialize_tables(payload: dict | None) -> dict[str, pd.DataFrame]:
 
 
 def _run_pipeline_payload() -> dict:
-    artifacts = run_pipeline(APP_CONFIG, LOGGER)
+    provider_name = _current_ingestion_provider()
+    artifacts = run_pipeline(APP_CONFIG, LOGGER, provider_name=provider_name)
     return {
         "tables": _serialize_tables(artifacts.tables),
         "diagnostics_summary": _serialize_frame(artifacts.diagnostics.summary_frame()),
@@ -102,6 +109,7 @@ def _run_pipeline_payload() -> dict:
         "last_refresh": _utc_now_text(),
         "mode": APP_CONFIG.app.product_mode,
         "source_mode": "pipeline",
+        "provider_name": provider_name,
     }
 
 
@@ -123,6 +131,7 @@ def _run_synthetic_payload() -> dict:
         "last_refresh": _utc_now_text(),
         "mode": APP_CONFIG.app.product_mode,
         "source_mode": "synthetic",
+        "provider_name": "synthetic",
     }
 
 
@@ -203,6 +212,13 @@ app.layout = html.Div(
                                 "backgroundColor": COLORS["panel_alt"],
                                 "border": f"1px solid {COLORS['border']}",
                                 "color": COLORS["text_primary"],
+                            },
+                        ),
+                        html.Div(
+                            _current_ingestion_provider().replace("_", " ").upper(),
+                            style={
+                                "fontSize": "11px",
+                                "color": COLORS["text_muted"],
                             },
                         ),
                     ],
@@ -338,22 +354,61 @@ def update_refresh_cycle(n_intervals: int):
     Output("tournament-filter", "value"),
     Output("match-filter", "options"),
     Output("match-filter", "value"),
+    Output("main-tabs", "value"),
     Input("table-store", "data"),
+    Input(
+        {
+            "type": "match-select-button",
+            "match_id": ALL,
+            "tour": ALL,
+            "tournament_id": ALL,
+            "target_tab": ALL,
+        },
+        "n_clicks",
+    ),
+    Input(
+        {
+            "type": "tournament-select-button",
+            "tour": ALL,
+            "tournament_id": ALL,
+            "target_tab": ALL,
+        },
+        "n_clicks",
+    ),
     State("tour-filter", "value"),
     State("tournament-filter", "value"),
     State("match-filter", "value"),
+    State("main-tabs", "value"),
 )
-def sync_filter_options(store_data, selected_tour, selected_tournament_id, selected_match_id):
+def sync_filter_options(
+    store_data,
+    _match_button_clicks,
+    _tournament_button_clicks,
+    selected_tour,
+    selected_tournament_id,
+    selected_match_id,
+    active_tab,
+):
     source_mode = (store_data or {}).get("source_mode", "pipeline")
     if source_mode != "pipeline":
-        return [], None, [], None, [], None
+        return [], None, [], None, [], None, active_tab
 
     tables = _deserialize_tables(store_data)
     live_scorecards = tables.get("live_scorecards", pd.DataFrame())
     tournament_scorecards = tables.get("tournament_scorecards", pd.DataFrame())
 
     if live_scorecards.empty and tournament_scorecards.empty:
-        return [], None, [], None, [], None
+        return [], None, [], None, [], None, active_tab
+
+    triggered = callback_context.triggered_id
+    if isinstance(triggered, dict):
+        selected_tour = triggered.get("tour", selected_tour)
+        selected_tournament_id = triggered.get("tournament_id", selected_tournament_id)
+        active_tab = triggered.get("target_tab", active_tab)
+        if triggered.get("type") == "match-select-button":
+            selected_match_id = triggered.get("match_id", selected_match_id)
+        elif triggered.get("type") == "tournament-select-button":
+            selected_match_id = None
 
     tour_values = sorted(
         set(
@@ -405,6 +460,7 @@ def sync_filter_options(store_data, selected_tour, selected_tournament_id, selec
         selected_tournament_id,
         match_options,
         selected_match_id,
+        active_tab,
     )
 
 
@@ -604,6 +660,7 @@ def render_tab_content(active_tab, store_data, selected_tour, selected_tournamen
         return render_home_view(
             tournament_scorecards=tournament_scorecards,
             live_scorecards=live_scorecards,
+            matt_adjusted_summary=matt_adjusted_summary,
             compute_backend_status=compute_backend_status,
         )
 

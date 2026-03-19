@@ -31,6 +31,14 @@ class ProviderSettings(BaseModel):
     user_agent: str = "tennis-analytics-dashboard/0.1"
     fixture_mode: bool = False
     fixture_dir: str | None = None
+    workspace_dir: str | None = None
+    node_command: str = "node"
+    npm_command: str = "npm"
+    npm_script: str = "scrape"
+    build_before_run: bool = False
+    browser_mode: bool = False
+    browser_headless: bool = True
+    browser_wait_ms: int = 4000
 
 
 class DataPaths(BaseModel):

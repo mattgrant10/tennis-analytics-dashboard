@@ -52,7 +52,7 @@ tennis-analytics-dashboard/
 
 ## Baseline implementation choices
 
-- Dashboard framework: **Streamlit**
+- Dashboard framework: **Dash**
 - Packaging style: **src-layout Python package**
 - Config format: **YAML + typed settings models**
 - Default storage pattern: **filesystem-based raw/interim/processed/cache directories**
@@ -81,11 +81,11 @@ python -m venv .venv
 
 ```bash
 python -m pip install --upgrade pip
-pip install -r requirements/base.txt
-pip install -r requirements/analytics.txt
-pip install -r requirements/dashboard.txt
-pip install -r requirements/dev.txt
-pip install -e .
+python -m pip install -r requirements/base.txt
+python -m pip install -r requirements/analytics.txt
+python -m pip install -r requirements/dashboard.txt
+python -m pip install -r requirements/dev.txt
+python -m pip install -e .
 ```
 
 ### 3. Validate configuration
@@ -100,10 +100,10 @@ python scripture.py check
 python scripture.py run-dashboard
 ```
 
-Direct Streamlit command:
+Direct Dash command:
 
 ```bash
-streamlit run dashboard/app.py
+python dashboard/app.py
 ```
 
 ### 5. Run tests
@@ -135,7 +135,7 @@ This repository already includes:
 - data lifecycle directories
 - a root CLI helper in `scripture.py`
 - ingestion, processing, analytics, model, visualization, and compute scaffolding
-- a minimal Streamlit dashboard entry point
+- a minimal Dash dashboard entry point
 - initial tests for ingestion, processing, analytics, models, and compute fallback behavior
 
 ## Next implementation steps
@@ -149,3 +149,35 @@ This repository already includes:
 ## Developer documentation
 
 See `docs/architecture.md` for architectural notes and `docs/output_plan.md` for a suggested multi-output delivery breakdown.
+
+## TypeScript SofaScore scraper
+
+A standalone TypeScript scraper workspace now lives under `tools/sofascore-ts-scraper/`. It targets `https://www.sofascore.com/tennis` discovery pages and emits the same raw table names used by the Python ingestion layer. The scraper can now also be selected as a first-class ingestion provider through the repository CLI and dashboard.
+
+Quick start:
+
+```bash
+cd tools/sofascore-ts-scraper
+npm install
+npm run scrape -- --fixture-mode --fixtures-dir ../../tests/fixtures --out ../../data/raw/examples/sofascore_ts_scrape.json
+```
+
+Run the dashboard on the TypeScript provider:
+
+```bash
+python scripture.py --mode test --source-provider typescript_scrape run-dashboard
+```
+
+Use local fixtures instead of live requests:
+
+```bash
+python scripture.py --mode test --source-provider typescript_scrape --fixture-mode run-dashboard
+```
+
+Enable browser-assisted scraping for SofaScore's JS-heavy pages:
+
+```bash
+python scripture.py --mode test --source-provider typescript_scrape --browser-mode run-dashboard
+```
+
+For package-specific details, see `tools/sofascore-ts-scraper/README.md`.

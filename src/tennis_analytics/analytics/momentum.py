@@ -83,11 +83,17 @@ def _safe_streaks(points: pd.DataFrame) -> pd.DataFrame:
     if points.empty or "match_id" not in points.columns:
         return _empty_frame(_STREAK_COLUMNS)
 
-    streaks = (
-        points.groupby("match_id", group_keys=False)
-        .apply(_current_streak_side)
-        .reset_index()
-    )
+    streak_rows = []
+    for match_id, group in points.groupby("match_id", sort=False):
+        streak = _current_streak_side(group)
+        streak_rows.append(
+            {
+                "match_id": match_id,
+                "current_streak_side": streak.get("current_streak_side"),
+                "current_streak_length": streak.get("current_streak_length", 0),
+            }
+        )
+    streaks = pd.DataFrame(streak_rows)
 
     if "match_id" not in streaks.columns:
         streaks["match_id"] = None

@@ -52,7 +52,11 @@ def cmd_run_pipeline(mode: ProductMode) -> int:
     config = load_app_config(product_mode=mode)
     logger = configure_logging(config)
 
-    artifacts = run_pipeline(config, logger)
+    artifacts = run_pipeline(
+        config,
+        logger,
+        provider_name=os.getenv("TENNIS_ANALYTICS_SOURCE_PROVIDER"),
+    )
 
     print("\nPipeline completed. Final tables:")
     for name, df in artifacts.tables.items():
@@ -146,6 +150,22 @@ def build_parser() -> argparse.ArgumentParser:
         default=os.getenv("TENNIS_ANALYTICS_MODE", "dev"),
         help="Runtime product mode.",
     )
+    parser.add_argument(
+        "--source-provider",
+        choices=["mock", "web_scrape", "typescript_scrape"],
+        default=os.getenv("TENNIS_ANALYTICS_SOURCE_PROVIDER"),
+        help="Override the configured ingestion provider.",
+    )
+    parser.add_argument(
+        "--fixture-mode",
+        action="store_true",
+        help="Force fixture mode for the TypeScript SofaScore scraper.",
+    )
+    parser.add_argument(
+        "--browser-mode",
+        action="store_true",
+        help="Enable browser-assisted mode for the TypeScript SofaScore scraper.",
+    )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -194,6 +214,13 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     mode: ProductMode = args.mode
+
+    if args.source_provider:
+        os.environ["TENNIS_ANALYTICS_SOURCE_PROVIDER"] = args.source_provider
+    if args.fixture_mode:
+        os.environ["TENNIS_ANALYTICS_TS_FIXTURE_MODE"] = "1"
+    if args.browser_mode:
+        os.environ["TENNIS_ANALYTICS_TS_BROWSER_MODE"] = "1"
 
     if args.command == "check":
         return cmd_check(mode)

@@ -30,6 +30,22 @@ def build_player_form_summary(
     diagnostics: DiagnosticsCollector | None = None,
     recent_window: int = 5,
 ) -> pd.DataFrame:
+    output_columns = [
+        "player_id",
+        "player_name",
+        "tour",
+        "recent_matches",
+        "wins_last_n",
+        "losses_last_n",
+        "win_rate_last_n",
+        "avg_aces",
+        "avg_double_faults",
+        "avg_first_serve_pct",
+        "current_streak",
+        "last_match_date",
+        "form_index",
+    ]
+
     if diagnostics is not None:
         diagnostics.emit_event(
             stage="analytics",
@@ -40,6 +56,17 @@ def build_player_form_summary(
                 "recent_window": recent_window,
             },
         )
+
+    if historical_match_summary.empty:
+        empty_form = pd.DataFrame(columns=output_columns)
+        if diagnostics is not None:
+            diagnostics.emit_event(
+                stage="analytics",
+                operation="build_player_form_summary_finish",
+                message="Player form summaries built.",
+                payload={"output_rows": 0},
+            )
+        return empty_form
 
     recent = (
         historical_match_summary.sort_values(["player_id", "match_date"])
@@ -61,11 +88,15 @@ def build_player_form_summary(
         )
     )
 
-    streaks = (
-        recent.groupby("player_id", group_keys=False)
-        .apply(_current_result_streak)
-        .reset_index(name="current_streak")
-    )
+    streak_rows = []
+    for player_id, group in recent.groupby("player_id", sort=False):
+        streak_rows.append(
+            {
+                "player_id": player_id,
+                "current_streak": _current_result_streak(group),
+            }
+        )
+    streaks = pd.DataFrame(streak_rows)
 
     form = form.merge(streaks, on="player_id", how="left")
     form["losses_last_n"] = form["recent_matches"] - form["wins_last_n"]
@@ -86,23 +117,7 @@ def build_player_form_summary(
         how="left",
     )
 
-    form = form[
-        [
-            "player_id",
-            "player_name",
-            "tour",
-            "recent_matches",
-            "wins_last_n",
-            "losses_last_n",
-            "win_rate_last_n",
-            "avg_aces",
-            "avg_double_faults",
-            "avg_first_serve_pct",
-            "current_streak",
-            "last_match_date",
-            "form_index",
-        ]
-    ].copy()
+    form = form[output_columns].copy()
 
     if diagnostics is not None:
         diagnostics.emit_event(

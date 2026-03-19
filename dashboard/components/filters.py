@@ -1,4 +1,4 @@
-"""Placeholder filter component module for future Streamlit composition."""
+"""Reusable Dash filter controls for dashboard navigation."""
 from __future__ import annotations
 
 from dash import dcc, html

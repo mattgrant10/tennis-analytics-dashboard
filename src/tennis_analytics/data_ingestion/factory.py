@@ -11,6 +11,9 @@ from tennis_analytics.data_ingestion.contracts import (
 )
 from tennis_analytics.data_ingestion.exceptions import UnsupportedSourceProviderError
 from tennis_analytics.data_ingestion.mock_source import MockTennisDataSource
+from tennis_analytics.data_ingestion.typescript_source import (
+    TypeScriptSofascoreDataSource,
+)
 from tennis_analytics.data_ingestion.web_scrape.provider import WebScrapeTennisDataSource
 from tennis_analytics.utils.config import AppConfig
 from tennis_analytics.utils.diagnostics import DiagnosticsCollector
@@ -47,6 +50,9 @@ def build_source_provider(
 
     if source_name == "web_scrape":
         return WebScrapeTennisDataSource(settings=settings)
+
+    if source_name == "typescript_scrape":
+        return TypeScriptSofascoreDataSource(settings=settings)
 
     raise UnsupportedSourceProviderError(
         f"Provider '{source_name}' is declared but not yet implemented."
