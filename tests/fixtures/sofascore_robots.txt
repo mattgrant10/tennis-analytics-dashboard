@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /standings/
+Sitemap: https://www.sofascore.com/sitemaps/en_sitemap_tennis_test.xml

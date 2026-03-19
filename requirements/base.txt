@@ -10,3 +10,4 @@ lxml
 pyarrow
 tenacity
 python-dateutil
+rich

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 from tennis_analytics.data_ingestion.config import load_data_config
 from tennis_analytics.data_ingestion.contracts import (
     IngestionResult,
@@ -9,6 +11,7 @@ from tennis_analytics.data_ingestion.contracts import (
 )
 from tennis_analytics.data_ingestion.exceptions import UnsupportedSourceProviderError
 from tennis_analytics.data_ingestion.mock_source import MockTennisDataSource
+from tennis_analytics.data_ingestion.web_scrape.provider import WebScrapeTennisDataSource
 from tennis_analytics.utils.config import AppConfig
 from tennis_analytics.utils.diagnostics import DiagnosticsCollector
 
@@ -18,7 +21,11 @@ def build_source_provider(
     malformed_variant: str | None = None,
 ):
     data_config = load_data_config()
-    source_name = provider_name or data_config.data.default_source
+    source_name = (
+        provider_name
+        or os.getenv("TENNIS_ANALYTICS_SOURCE_PROVIDER")
+        or data_config.data.default_source
+    )
 
     if source_name not in data_config.data.sources:
         raise UnsupportedSourceProviderError(
@@ -37,6 +44,9 @@ def build_source_provider(
 
     if source_name == "mock":
         return MockTennisDataSource(settings=settings)
+
+    if source_name == "web_scrape":
+        return WebScrapeTennisDataSource(settings=settings)
 
     raise UnsupportedSourceProviderError(
         f"Provider '{source_name}' is declared but not yet implemented."

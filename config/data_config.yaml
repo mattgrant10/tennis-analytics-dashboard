@@ -25,6 +25,32 @@ data:
       refresh_interval_seconds: 15
       cache_enabled: false
 
+    web_scrape:
+      enabled: true
+      provider: sofascore_tennis
+      malformed_variant: none
+      latency_ms: 0
+      refresh_interval_seconds: 20
+      cache_enabled: true
+      cache_ttl_seconds: 120
+      request_timeout_seconds: 20
+      rate_limit_per_minute: 20
+      user_agent: tennis-analytics-dashboard/0.1 (+local research scraper)
+      robots_url: https://www.sofascore.com/robots.txt
+      landing_urls:
+        - https://www.sofascore.com/tennis
+      sitemap_urls:
+        - https://www.sofascore.com/sitemaps/en_sitemap_events_index.xml.gz
+        - https://www.sofascore.com/sitemaps/en_sitemap_players_index.xml.gz
+        - https://www.sofascore.com/sitemaps/en_sitemap_tournaments_index.xml.gz
+      prefer_sitemaps: true
+      max_sitemap_children: 2
+      max_tournament_urls: 6
+      max_player_urls: 8
+      max_match_urls: 8
+      fixture_mode: false
+      fixture_dir:
+
     future_live_source:
       enabled: false
       refresh_interval_seconds: 15
