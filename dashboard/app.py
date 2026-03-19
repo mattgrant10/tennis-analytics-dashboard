@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,21 +13,33 @@ import pandas as pd
 from dash import Dash, Input, Output, State, callback_context, dcc, html
 
 from dashboard.components import (
-    build_dataframe_panel,
     build_filter_bar,
     build_live_context_panel,
     build_match_scorecards,
+)
+from dashboard.theme import (
+    COLORS,
+    HEADER_SUBTITLE_STYLE,
+    HEADER_TITLE_STYLE,
+    PAGE_STYLE,
+    TAB_SELECTED_STYLE,
+    TAB_STYLE,
+    TABS_STYLE,
 )
 from dashboard.views import (
     render_historical_view,
     render_home_view,
     render_live_match_view,
     render_player_comparison_view,
+    render_synthetic_lab_view,
     render_tournament_view,
 )
+from tennis_analytics.compute.synthetic import build_synthetic_simulation_bundle
 from tennis_analytics.pipeline import run_pipeline
 from tennis_analytics.utils.config import load_app_config
+from tennis_analytics.utils.diagnostics import DiagnosticsCollector
 from tennis_analytics.utils.logging import configure_logging
+from tennis_analytics.visualizations.theme import register_plotly_theme
 
 
 APP_CONFIG = load_app_config()
@@ -42,6 +55,10 @@ def _safe_id(name: str) -> str:
     while "--" in safe:
         safe = safe.replace("--", "-")
     return safe.strip("-")
+
+
+def _current_source_mode() -> str:
+    return os.getenv("TENNIS_ANALYTICS_DASHBOARD_SOURCE", "pipeline").strip().lower()
 
 
 def _serialize_frame(df: pd.DataFrame) -> dict:
@@ -84,7 +101,36 @@ def _run_pipeline_payload() -> dict:
         "diagnostics_events": _serialize_frame(artifacts.diagnostics.events_frame()),
         "last_refresh": _utc_now_text(),
         "mode": APP_CONFIG.app.product_mode,
+        "source_mode": "pipeline",
     }
+
+
+def _run_synthetic_payload() -> dict:
+    diagnostics = DiagnosticsCollector(config=APP_CONFIG, logger=LOGGER)
+    backend = os.getenv("TENNIS_ANALYTICS_SYNTHETIC_BACKEND")
+    bundle = build_synthetic_simulation_bundle(
+        num_players=24,
+        num_matches=12,
+        seed=42,
+        draws=5000,
+        requested_backend=backend,
+        diagnostics=diagnostics,
+    )
+    return {
+        "tables": _serialize_tables(bundle),
+        "diagnostics_summary": _serialize_frame(diagnostics.summary_frame()),
+        "diagnostics_events": _serialize_frame(diagnostics.events_frame()),
+        "last_refresh": _utc_now_text(),
+        "mode": APP_CONFIG.app.product_mode,
+        "source_mode": "synthetic",
+    }
+
+
+def _build_payload() -> dict:
+    source_mode = _current_source_mode()
+    if source_mode == "synthetic":
+        return _run_synthetic_payload()
+    return _run_pipeline_payload()
 
 
 def _option_list(values: list[tuple[str, str]]) -> list[dict]:
@@ -100,36 +146,80 @@ def _resolve_value(current_value, options: list[dict]) -> str | None:
 
 def _build_tabs():
     tabs = [
-        dcc.Tab(label="Overview", value="overview"),
-        dcc.Tab(label="Live Match", value="live"),
-        dcc.Tab(label="Comparison", value="comparison"),
-        dcc.Tab(label="Tournament", value="tournament"),
-        dcc.Tab(label="Historical", value="historical"),
+        dcc.Tab(label="Overview", value="overview", style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+        dcc.Tab(label="Live Match", value="live", style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+        dcc.Tab(label="Comparison", value="comparison", style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+        dcc.Tab(label="Tournament", value="tournament", style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+        dcc.Tab(label="Historical", value="historical", style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
+        dcc.Tab(label="Synthetic Lab", value="synthetic", style=TAB_STYLE, selected_style=TAB_SELECTED_STYLE),
     ]
     if APP_CONFIG.app.dashboard.enable_diagnostics_panel or APP_CONFIG.app.product_mode == "test":
-        tabs.append(dcc.Tab(label="Diagnostics", value="diagnostics"))
+        tabs.append(
+            dcc.Tab(
+                label="Diagnostics",
+                value="diagnostics",
+                style=TAB_STYLE,
+                selected_style=TAB_SELECTED_STYLE,
+            )
+        )
     return tabs
 
 
-INITIAL_PAYLOAD = _run_pipeline_payload()
+INITIAL_PAYLOAD = _build_payload()
 
 app = Dash(__name__, suppress_callback_exceptions=True)
 app.title = "Tennis Analytics Dashboard"
+register_plotly_theme()
 
 app.layout = html.Div(
     [
         html.Div(
             [
-                html.H1(
-                    APP_CONFIG.app.name,
-                    style={"marginBottom": "4px"},
+                html.Div(
+                    [
+                        html.H1(
+                            APP_CONFIG.app.name,
+                            style=HEADER_TITLE_STYLE,
+                        ),
+                        html.Div(
+                            "Internal tennis analytics dashboard with preserved live match context, diagnostics, and compute-aware model execution.",
+                            style=HEADER_SUBTITLE_STYLE,
+                        ),
+                    ]
                 ),
                 html.Div(
-                    "Internal tennis analytics dashboard with preserved live match context, diagnostics, and compute-aware model execution.",
-                    style={"fontSize": "14px", "color": "#475569"},
+                    [
+                        html.Div(
+                            "Source",
+                            style={"fontSize": "11px", "color": COLORS["text_muted"]},
+                        ),
+                        html.Div(
+                            _current_source_mode().upper(),
+                            style={
+                                "fontSize": "16px",
+                                "fontWeight": "800",
+                                "padding": "6px 10px",
+                                "borderRadius": "999px",
+                                "backgroundColor": COLORS["panel_alt"],
+                                "border": f"1px solid {COLORS['border']}",
+                                "color": COLORS["text_primary"],
+                            },
+                        ),
+                    ],
+                    style={
+                        "display": "flex",
+                        "flexDirection": "column",
+                        "alignItems": "flex-end",
+                        "gap": "4px",
+                    },
                 ),
             ],
-            style={"marginBottom": "18px"},
+            style={
+                "display": "flex",
+                "justifyContent": "space-between",
+                "alignItems": "flex-start",
+                "marginBottom": "18px",
+            },
         ),
         build_filter_bar(
             last_refresh_text=f"Last refresh: {INITIAL_PAYLOAD['last_refresh']}",
@@ -140,13 +230,18 @@ app.layout = html.Div(
             [
                 html.Div(
                     "Refresh cycle",
-                    style={"fontSize": "12px", "fontWeight": "600", "color": "#475569"},
+                    style={"fontSize": "12px", "fontWeight": "600", "color": COLORS["text_secondary"]},
                 ),
                 html.Progress(
                     id="refresh-cycle-progress",
-                    value=0,
-                    max=max(APP_CONFIG.app.dashboard.refresh_interval_seconds, 1),
-                    style={"width": "100%", "height": "18px"},
+                    value="0",
+                    max=str(max(APP_CONFIG.app.dashboard.refresh_interval_seconds, 1)),
+                    style={
+                        "width": "100%",
+                        "height": "18px",
+                        "accentColor": COLORS["accent"],
+                        "backgroundColor": COLORS["panel_alt"],
+                    },
                 ),
                 html.Div(
                     id="refresh-cycle-label",
@@ -154,12 +249,16 @@ app.layout = html.Div(
                         f"Next auto-refresh in "
                         f"{APP_CONFIG.app.dashboard.refresh_interval_seconds}s"
                     ),
-                    style={"fontSize": "12px", "color": "#475569", "marginTop": "4px"},
+                    style={
+                        "fontSize": "12px",
+                        "color": COLORS["text_secondary"],
+                        "marginTop": "4px",
+                    },
                 ),
             ],
             style={
-                "backgroundColor": "#f8fafc",
-                "border": "1px solid #e2e8f0",
+                "backgroundColor": COLORS["panel"],
+                "border": f"1px solid {COLORS['border']}",
                 "borderRadius": "12px",
                 "padding": "10px 12px",
                 "marginBottom": "16px",
@@ -181,18 +280,20 @@ app.layout = html.Div(
             id="main-tabs",
             value="overview",
             children=_build_tabs(),
+            style=TABS_STYLE,
+            colors={
+                "border": COLORS["border"],
+                "primary": COLORS["accent"],
+                "background": COLORS["background"],
+            },
         ),
         dcc.Loading(
             children=html.Div(id="tab-content", style={"marginTop": "16px"}),
             type="default",
+            color=COLORS["accent"],
         ),
     ],
-    style={
-        "padding": "24px",
-        "fontFamily": "Arial, sans-serif",
-        "backgroundColor": "#f1f5f9",
-        "minHeight": "100vh",
-    },
+    style=PAGE_STYLE,
 )
 
 
@@ -208,7 +309,7 @@ def refresh_pipeline_data(_n_clicks, _n_intervals, current_payload):
     trigger = callback_context.triggered[0]["prop_id"].split(".")[0]
 
     try:
-        payload = _run_pipeline_payload()
+        payload = _build_payload()
         status = f"Last refresh: {payload['last_refresh']} ({trigger})"
         return payload, status
     except Exception as exc:
@@ -227,7 +328,7 @@ def update_refresh_cycle(n_intervals: int):
     interval_seconds = max(APP_CONFIG.app.dashboard.refresh_interval_seconds, 1)
     value = n_intervals % interval_seconds
     remaining = interval_seconds - value
-    return value, f"Next auto-refresh in {remaining}s"
+    return str(value), f"Next auto-refresh in {remaining}s"
 
 
 @app.callback(
@@ -243,6 +344,10 @@ def update_refresh_cycle(n_intervals: int):
     State("match-filter", "value"),
 )
 def sync_filter_options(store_data, selected_tour, selected_tournament_id, selected_match_id):
+    source_mode = (store_data or {}).get("source_mode", "pipeline")
+    if source_mode != "pipeline":
+        return [], None, [], None, [], None
+
     tables = _deserialize_tables(store_data)
     live_scorecards = tables.get("live_scorecards", pd.DataFrame())
     tournament_scorecards = tables.get("tournament_scorecards", pd.DataFrame())
@@ -309,6 +414,28 @@ def sync_filter_options(store_data, selected_tour, selected_tournament_id, selec
     Input("match-filter", "value"),
 )
 def update_selected_match_context(store_data, selected_match_id):
+    source_mode = (store_data or {}).get("source_mode", "pipeline")
+    if source_mode != "pipeline":
+        return html.Div(
+            [
+                html.Div(
+                    "Synthetic source active",
+                    style={"fontSize": "22px", "fontWeight": "800", "marginBottom": "8px"},
+                ),
+                html.Div(
+                    "The dashboard is currently showing the synthetic Monte Carlo harness. Open the Synthetic Lab tab for the full view.",
+                    style={"fontSize": "13px", "color": COLORS["text_secondary"]},
+                ),
+            ],
+            style={
+                "backgroundColor": COLORS["panel"],
+                "border": f"1px solid {COLORS['border']}",
+                "borderRadius": "14px",
+                "padding": "14px",
+                "marginBottom": "16px",
+            },
+        )
+
     tables = _deserialize_tables(store_data)
     live_context_summary = tables.get("live_context_summary", pd.DataFrame())
     live_scorecards = tables.get("live_scorecards", pd.DataFrame())
@@ -317,12 +444,12 @@ def update_selected_match_context(store_data, selected_match_id):
         return html.Div(
             "Select a match to pin live context here.",
             style={
-                "backgroundColor": "#ffffff",
-                "border": "1px solid #e2e8f0",
+                "backgroundColor": COLORS["panel"],
+                "border": f"1px solid {COLORS['border']}",
                 "borderRadius": "14px",
                 "padding": "14px",
                 "marginBottom": "16px",
-                "color": "#475569",
+                "color": COLORS["text_secondary"],
             },
         )
 
@@ -337,9 +464,9 @@ def update_selected_match_context(store_data, selected_match_id):
         [
             html.Div(
                 "Pinned live match context",
-                style={"fontSize": "22px", "fontWeight": "700", "marginBottom": "10px"},
+                style={"fontSize": "22px", "fontWeight": "800", "marginBottom": "10px"},
             ),
-            build_match_scorecards(selected_scorecard, max_cards=1),
+            build_match_scorecards(selected_scorecard, max_cards=1, highlight_primary=True),
             html.Div(style={"height": "12px"}),
             build_live_context_panel(selected_context),
         ],
@@ -406,8 +533,8 @@ def _build_diagnostics_view(store_data: dict):
                 ],
                 open=False,
                 style={
-                    "backgroundColor": "#ffffff",
-                    "border": "1px solid #e2e8f0",
+                    "backgroundColor": COLORS["panel"],
+                    "border": f"1px solid {COLORS['border']}",
                     "borderRadius": "14px",
                     "padding": "10px 14px",
                     "marginBottom": "14px",
@@ -428,6 +555,29 @@ def _build_diagnostics_view(store_data: dict):
 )
 def render_tab_content(active_tab, store_data, selected_tour, selected_tournament_id, selected_match_id):
     tables = _deserialize_tables(store_data)
+    source_mode = (store_data or {}).get("source_mode", "pipeline")
+
+    if source_mode == "synthetic":
+        if active_tab == "synthetic":
+            return render_synthetic_lab_view(
+                synthetic_player_profiles=tables.get("synthetic_player_profiles", pd.DataFrame()),
+                synthetic_match_inputs=tables.get("synthetic_match_inputs", pd.DataFrame()),
+                synthetic_match_results=tables.get("synthetic_match_results", pd.DataFrame()),
+                synthetic_backend_summary=tables.get("synthetic_backend_summary", pd.DataFrame()),
+                synthetic_summary_statistics=tables.get("synthetic_summary_statistics", pd.DataFrame()),
+            )
+        if active_tab == "diagnostics":
+            return _build_diagnostics_view(store_data)
+        return html.Div(
+            "Synthetic source is active. Open the Synthetic Lab tab to inspect synthetic inputs, probabilities, and backend behavior.",
+            style={
+                "padding": "16px",
+                "backgroundColor": COLORS["panel"],
+                "border": f"1px solid {COLORS['border']}",
+                "borderRadius": "14px",
+                "color": COLORS["text_secondary"],
+            },
+        )
 
     tournament_scorecards = tables.get("tournament_scorecards", pd.DataFrame())
     live_scorecards = tables.get("live_scorecards", pd.DataFrame())
@@ -440,6 +590,8 @@ def render_tab_content(active_tab, store_data, selected_tour, selected_tournamen
     probability_scorecards = tables.get("probability_scorecards", pd.DataFrame())
     probability_band_table = tables.get("probability_band_table", pd.DataFrame())
     match_outcome_prediction = tables.get("match_outcome_prediction", pd.DataFrame())
+    matt_adjusted_summary = tables.get("matt_adjusted_summary", pd.DataFrame())
+    matt_adjusted_components = tables.get("matt_adjusted_components", pd.DataFrame())
     comparison_matrix = tables.get("comparison_matrix", pd.DataFrame())
     style_matchup_summary = tables.get("style_matchup_summary", pd.DataFrame())
     head_to_head_display = tables.get("head_to_head_display", pd.DataFrame())
@@ -467,6 +619,8 @@ def render_tab_content(active_tab, store_data, selected_tour, selected_tournamen
             probability_scorecards=probability_scorecards,
             probability_band_table=probability_band_table,
             match_outcome_prediction=match_outcome_prediction,
+            matt_adjusted_summary=matt_adjusted_summary,
+            matt_adjusted_components=matt_adjusted_components,
         )
 
     if active_tab == "comparison":
@@ -499,7 +653,22 @@ def render_tab_content(active_tab, store_data, selected_tour, selected_tournamen
     if active_tab == "diagnostics":
         return _build_diagnostics_view(store_data)
 
-    return html.Div("Unknown tab.", style={"padding": "16px", "color": "#475569"})
+    if active_tab == "synthetic":
+        return html.Div(
+            "Synthetic Lab is only populated when TENNIS_ANALYTICS_DASHBOARD_SOURCE=synthetic is set.",
+            style={
+                "padding": "16px",
+                "backgroundColor": COLORS["panel"],
+                "border": f"1px solid {COLORS['border']}",
+                "borderRadius": "14px",
+                "color": COLORS["text_secondary"],
+            },
+        )
+
+    return html.Div(
+        "Unknown tab.",
+        style={"padding": "16px", "color": COLORS["text_secondary"]},
+    )
 
 
 if __name__ == "__main__":

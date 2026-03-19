@@ -4,19 +4,18 @@ import pandas as pd
 from dash import html
 
 from dashboard.components.stat_panel import build_metric_strip
+from dashboard.theme import CARD_HIGHLIGHT_STYLE, COLORS, PILL_STYLE, SERIES
 
 
 def _resolution_chip(label: str, enabled: bool) -> html.Span:
     return html.Span(
         label,
         style={
-            "padding": "4px 8px",
-            "borderRadius": "999px",
-            "fontSize": "11px",
-            "fontWeight": "600",
+            **PILL_STYLE,
             "marginRight": "6px",
-            "border": "1px solid #cbd5e1",
-            "backgroundColor": "#ecfeff" if enabled else "#f8fafc",
+            "backgroundColor": COLORS["panel_alt"] if enabled else COLORS["panel"],
+            "border": f"1px solid {SERIES['accent'] if enabled else COLORS['border']}",
+            "color": COLORS["text_primary"] if enabled else COLORS["text_secondary"],
         },
     )
 
@@ -27,10 +26,10 @@ def build_live_context_panel(live_context_summary: pd.DataFrame):
             "Select a live match to pin context here.",
             style={
                 "padding": "14px",
-                "backgroundColor": "#ffffff",
-                "border": "1px solid #e2e8f0",
+                "backgroundColor": COLORS["panel"],
+                "border": f"1px solid {COLORS['border']}",
                 "borderRadius": "14px",
-                "color": "#475569",
+                "color": COLORS["text_secondary"],
             },
         )
 
@@ -69,7 +68,7 @@ def build_live_context_panel(live_context_summary: pd.DataFrame):
                     ),
                     html.Div(
                         f"{row['tour']} • {row['surface']} • {row['round']} • {row['status']}",
-                        style={"fontSize": "12px", "color": "#475569"},
+                        style={"fontSize": "12px", "color": COLORS["text_secondary"]},
                     ),
                 ],
                 style={"marginBottom": "12px"},
@@ -91,25 +90,18 @@ def build_live_context_panel(live_context_summary: pd.DataFrame):
                 [
                     html.Div(
                         f"Score: {row.get('score_snapshot')}",
-                        style={"fontWeight": "600"},
+                        style={"fontWeight": "700", "fontSize": "16px", "color": SERIES["accent"]},
                     ),
                     html.Div(
                         f"Latest point state: {row.get('latest_point_score_state') or '—'}",
-                        style={"fontSize": "12px", "color": "#475569"},
+                        style={"fontSize": "12px", "color": COLORS["text_secondary"]},
                     ),
                     html.Div(
                         f"Latest game state: {row.get('latest_game_score_state') or '—'}",
-                        style={"fontSize": "12px", "color": "#475569"},
+                        style={"fontSize": "12px", "color": COLORS["text_secondary"]},
                     ),
                 ]
             ),
         ],
-        style={
-            "backgroundColor": "#ffffff",
-            "border": "1px solid #e2e8f0",
-            "borderRadius": "14px",
-            "padding": "14px",
-            "boxShadow": "0 1px 3px rgba(15, 23, 42, 0.08)",
-            "marginBottom": "16px",
-        },
+        style={**CARD_HIGHLIGHT_STYLE, "marginBottom": "16px"},
     )

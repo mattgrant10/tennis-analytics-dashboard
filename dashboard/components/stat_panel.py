@@ -6,19 +6,23 @@ import dash_ag_grid as dag
 import pandas as pd
 from dash import dcc, html
 
+from dashboard.theme import (
+    METRIC_CARD_STYLE,
+    METRIC_LABEL_STYLE,
+    METRIC_VALUE_STYLE,
+    PANEL_STYLE,
+    PANEL_SUBTITLE_STYLE,
+    PANEL_TITLE_STYLE,
+)
 
-_PANEL_STYLE = {
-    "backgroundColor": "#ffffff",
-    "border": "1px solid #e2e8f0",
-    "borderRadius": "14px",
-    "padding": "14px",
-    "boxShadow": "0 1px 3px rgba(15, 23, 42, 0.08)",
-    "marginBottom": "16px",
-}
+
+_PANEL_STYLE = PANEL_STYLE
+_SUBTITLE_STYLE = PANEL_SUBTITLE_STYLE
+_TITLE_STYLE = PANEL_TITLE_STYLE
 
 
 def _records(df: pd.DataFrame) -> list[dict]:
-    if df.empty:
+    if df is None or df.empty:
         return []
     return df.where(pd.notna(df), None).to_dict(orient="records")
 
@@ -30,13 +34,26 @@ def _grid(
     height: str = "300px",
     page_size: int = 10,
 ):
+    if df is None:
+        df = pd.DataFrame()
+
     if df.empty and len(df.columns) == 0:
-        return html.Div("No data available.", style={"color": "#475569"})
+        return html.Div(
+            "No data available.",
+            style={"color": PANEL_SUBTITLE_STYLE["color"], "padding": "8px 0"},
+        )
 
     return dag.AgGrid(
         id=grid_id,
         columnDefs=[
-            {"field": str(col), "sortable": True, "filter": True, "resizable": True}
+            {
+                "field": str(col),
+                "sortable": True,
+                "filter": True,
+                "resizable": True,
+                "wrapText": True,
+                "autoHeight": True,
+            }
             for col in df.columns
         ],
         rowData=_records(df),
@@ -45,15 +62,15 @@ def _grid(
             "filter": True,
             "resizable": True,
             "floatingFilter": True,
-            "wrapText": True,
-            "autoHeight": True,
         },
         dashGridOptions={
             "pagination": True,
             "paginationPageSize": page_size,
             "domLayout": "normal",
+            "rowHeight": 30,
+            "headerHeight": 32,
         },
-        className="ag-theme-alpine",
+        className="ag-theme-alpine-dark",
         style={"height": height, "width": "100%"},
     )
 
@@ -66,17 +83,20 @@ def build_dataframe_panel(
     subtitle: str | None = None,
     height: str = "300px",
 ):
+    row_count = int(df.shape[0]) if df is not None else 0
+    col_count = int(df.shape[1]) if df is not None else 0
+
     return html.Div(
         [
             html.Div(
                 [
-                    html.Div(title, style={"fontSize": "18px", "fontWeight": "700"}),
+                    html.Div(title, style=_TITLE_STYLE),
                     html.Div(
-                        subtitle or f"rows={df.shape[0]} | cols={df.shape[1]}",
-                        style={"fontSize": "12px", "color": "#475569"},
+                        subtitle or f"rows={row_count} | cols={col_count}",
+                        style=_SUBTITLE_STYLE,
                     ),
                 ],
-                style={"marginBottom": "10px"},
+                style={"marginBottom": "8px"},
             ),
             _grid(df, grid_id=panel_id, height=height),
         ],
@@ -90,29 +110,24 @@ def build_metric_strip(items: Iterable[tuple[str, object]]):
         cards.append(
             html.Div(
                 [
-                    html.Div(
-                        label,
-                        style={"fontSize": "12px", "color": "#475569", "marginBottom": "4px"},
-                    ),
+                    html.Div(label, style=METRIC_LABEL_STYLE),
                     html.Div(
                         "—" if value is None else str(value),
-                        style={"fontSize": "20px", "fontWeight": "700"},
+                        style=METRIC_VALUE_STYLE,
                     ),
                 ],
-                style={
-                    "backgroundColor": "#f8fafc",
-                    "border": "1px solid #e2e8f0",
-                    "borderRadius": "12px",
-                    "padding": "12px",
-                    "minWidth": "140px",
-                    "flex": "1 1 160px",
-                },
+                style=METRIC_CARD_STYLE,
             )
         )
 
     return html.Div(
         cards,
-        style={"display": "flex", "gap": "12px", "flexWrap": "wrap", "marginBottom": "16px"},
+        style={
+            "display": "flex",
+            "gap": "10px",
+            "flexWrap": "wrap",
+            "marginBottom": "14px",
+        },
     )
 
 
@@ -128,11 +143,8 @@ def build_figure_panel(
         [
             html.Div(
                 [
-                    html.Div(title, style={"fontSize": "18px", "fontWeight": "700"}),
-                    html.Div(
-                        subtitle or "",
-                        style={"fontSize": "12px", "color": "#475569"},
-                    ),
+                    html.Div(title, style=_TITLE_STYLE),
+                    html.Div(subtitle or "", style=_SUBTITLE_STYLE),
                 ],
                 style={"marginBottom": "8px"},
             ),
@@ -140,7 +152,11 @@ def build_figure_panel(
                 id=graph_id,
                 figure=figure,
                 style={"height": f"{height}px"},
-                config={"displayModeBar": False},
+                config={
+                    "displayModeBar": "hover",
+                    "displaylogo": False,
+                    "responsive": True,
+                },
             ),
         ],
         style=_PANEL_STYLE,

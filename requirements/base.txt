@@ -11,3 +11,4 @@ pyarrow
 tenacity
 python-dateutil
 rich
+duckdb

@@ -9,6 +9,8 @@ from dashboard.components.stat_panel import (
     build_figure_panel,
     build_metric_strip,
 )
+from dashboard.theme import COLORS, SECTION_TITLE_STYLE, SERIES
+from tennis_analytics.visualizations.theme import apply_terminal_theme
 
 
 def _filter_match(df: pd.DataFrame, match_id: str | None) -> pd.DataFrame:
@@ -22,19 +24,24 @@ def _filter_match(df: pd.DataFrame, match_id: str | None) -> pd.DataFrame:
 def _build_edge_figure(comparison_matrix: pd.DataFrame):
     figure = go.Figure()
     if not comparison_matrix.empty:
+        edge_values = comparison_matrix["edge_to_player_a"].fillna(0)
+        bar_colors = [
+            SERIES["player_a"] if value >= 0 else SERIES["player_b"] for value in edge_values
+        ]
         figure.add_bar(
             x=comparison_matrix["metric_name"],
-            y=comparison_matrix["edge_to_player_a"],
+            y=edge_values,
             name="Edge to player A",
+            marker_color=bar_colors,
         )
     figure.update_layout(
-        template="plotly_white",
         margin=dict(l=30, r=20, t=20, b=20),
         xaxis_title="Metric",
         yaxis_title="Edge to player A",
         showlegend=False,
     )
-    figure.add_hline(y=0.0)
+    figure.add_hline(y=0.0, line_color=COLORS["border"])
+    apply_terminal_theme(figure, showlegend=False)
     return figure
 
 
@@ -48,7 +55,7 @@ def render_player_comparison_view(
     if not selected_match_id:
         return html.Div(
             "Select a match to open player comparison.",
-            style={"padding": "16px", "color": "#475569"},
+            style={"padding": "16px", "color": COLORS["text_secondary"]},
         )
 
     selected_comparison = _filter_match(comparison_matrix, selected_match_id)
@@ -84,7 +91,7 @@ def render_player_comparison_view(
         [
             html.Div(
                 "Comparison overview",
-                style={"fontSize": "22px", "fontWeight": "700", "marginBottom": "10px"},
+                style=SECTION_TITLE_STYLE,
             ),
             build_metric_strip(style_metrics) if style_metrics else html.Div(),
             build_figure_panel(
@@ -92,6 +99,7 @@ def render_player_comparison_view(
                 edge_figure,
                 graph_id=f"comparison-edge-figure-{selected_match_id}",
                 subtitle="Positive values favour player A; negative values favour player B.",
+                height=340,
             ),
             build_dataframe_panel(
                 "Comparison matrix",

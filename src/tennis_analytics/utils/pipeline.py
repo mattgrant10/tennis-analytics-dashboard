@@ -6,14 +6,19 @@ from dataclasses import dataclass
 import pandas as pd
 
 from tennis_analytics.analytics import (
+    build_break_pattern_summary,
     build_head_to_head_summary,
     build_historical_comparison_summary,
     build_live_context_summary,
+    build_matchup_style_summary,
     build_momentum_tables,
     build_player_form_summary,
     build_pressure_summary,
+    build_recent_workload_summary,
     build_service_return_summary,
+    build_set_structure_summary,
     build_surface_summary,
+    build_tiebreak_summary,
     build_tournament_context,
 )
 from tennis_analytics.compute.router import build_backend_status_frame
@@ -25,11 +30,13 @@ from tennis_analytics.models import (
     build_expected_points_profile,
     build_form_index_model,
     build_live_win_probability,
+    build_matt_adjusted_overlay,
     build_match_outcome_prediction,
     build_serve_return_ratings,
     build_style_classification,
     build_surface_elo_summary,
 )
+from tennis_analytics.features import update_history_store
 from tennis_analytics.utils.config import AppConfig
 from tennis_analytics.utils.diagnostics import DiagnosticsCollector
 from tennis_analytics.utils.logging import log_stage
@@ -63,7 +70,7 @@ def run_pipeline(
     )
 
     with PipelineProgress(
-        total=18,
+        total=25,
         description="Tennis analytics pipeline",
         enabled=config.active_mode.show_progress,
     ) as progress:
@@ -222,6 +229,49 @@ def run_pipeline(
         )
         tables["pressure_summary"] = pressure_summary
 
+        progress.step("Building set-structure analytics")
+        set_structure_summary = build_set_structure_summary(
+            live_context_summary=live_context_summary,
+            diagnostics=diagnostics,
+        )
+        diagnostics.capture_table(
+            set_structure_summary,
+            name="set_structure_summary",
+            stage="analytics",
+            operation="build_set_structure_summary",
+            notes="Set-score structure analytics for live matches.",
+        )
+        tables["set_structure_summary"] = set_structure_summary
+
+        progress.step("Building tiebreak analytics")
+        tiebreak_summary = build_tiebreak_summary(
+            live_context_summary=live_context_summary,
+            service_return_summary=service_return_summary,
+            diagnostics=diagnostics,
+        )
+        diagnostics.capture_table(
+            tiebreak_summary,
+            name="tiebreak_summary",
+            stage="analytics",
+            operation="build_tiebreak_summary",
+            notes="Tiebreak propensity analytics for live matches.",
+        )
+        tables["tiebreak_summary"] = tiebreak_summary
+
+        progress.step("Building break-pattern analytics")
+        break_pattern_summary = build_break_pattern_summary(
+            derived_metric_inputs=derived_metric_inputs,
+            diagnostics=diagnostics,
+        )
+        diagnostics.capture_table(
+            break_pattern_summary,
+            name="break_pattern_summary",
+            stage="analytics",
+            operation="build_break_pattern_summary",
+            notes="Break-pattern analytics derived from point-level inputs.",
+        )
+        tables["break_pattern_summary"] = break_pattern_summary
+
         progress.step("Building momentum analytics")
         momentum_tables = build_momentum_tables(
             derived_metric_inputs=derived_metric_inputs,
@@ -252,6 +302,20 @@ def run_pipeline(
             notes="Recent form summaries derived from historical match summaries.",
         )
         tables["player_form_summary"] = player_form_summary
+
+        progress.step("Building recent workload analytics")
+        recent_workload_summary = build_recent_workload_summary(
+            historical_match_summary=historical_match_summary,
+            diagnostics=diagnostics,
+        )
+        diagnostics.capture_table(
+            recent_workload_summary,
+            name="recent_workload_summary",
+            stage="analytics",
+            operation="build_recent_workload_summary",
+            notes="Recent workload summaries for rolling windows.",
+        )
+        tables["recent_workload_summary"] = recent_workload_summary
 
         progress.step("Building surface analytics")
         surface_summary = build_surface_summary(
@@ -299,6 +363,9 @@ def run_pipeline(
             notes="Live-match historical comparison analytics.",
         )
         tables["historical_comparison_summary"] = historical_comparison_summary
+
+        progress.step("Updating historical feature store")
+        update_history_store(tables=tables, diagnostics=diagnostics)
 
         progress.step("Building serve and return rating models")
         serve_return_ratings = build_serve_return_ratings(
@@ -383,6 +450,21 @@ def run_pipeline(
         )
         tables["style_classification"] = style_classification
 
+        progress.step("Building matchup style analytics")
+        matchup_style_summary = build_matchup_style_summary(
+            live_context_summary=live_context_summary,
+            style_classification=style_classification,
+            diagnostics=diagnostics,
+        )
+        diagnostics.capture_table(
+            matchup_style_summary,
+            name="matchup_style_summary",
+            stage="analytics",
+            operation="build_matchup_style_summary",
+            notes="Matchup style analytics derived from live style classifications.",
+        )
+        tables["matchup_style_summary"] = matchup_style_summary
+
         progress.step("Building live win probability and outcome models")
         live_win_probability = build_live_win_probability(
             live_context_summary=live_context_summary,
@@ -401,6 +483,28 @@ def run_pipeline(
             notes="Live win-probability model outputs using routed compute backends.",
         )
         tables["live_win_probability"] = live_win_probability
+
+        matt_adjusted_outputs = build_matt_adjusted_overlay(
+            live_win_probability=live_win_probability,
+            historical_comparison_summary=historical_comparison_summary,
+            momentum_summary=momentum_tables["momentum_summary"],
+            pressure_summary=pressure_summary,
+            set_structure_summary=set_structure_summary,
+            tiebreak_summary=tiebreak_summary,
+            break_pattern_summary=break_pattern_summary,
+            recent_workload_summary=recent_workload_summary,
+            matchup_style_summary=matchup_style_summary,
+            diagnostics=diagnostics,
+        )
+        for name, df in matt_adjusted_outputs.items():
+            diagnostics.capture_table(
+                df,
+                name=name,
+                stage="models",
+                operation="build_matt_adjusted_overlay",
+                notes="Matt-adjusted overlay probability outputs and component contributions.",
+            )
+            tables[name] = df
 
         match_outcome_prediction = build_match_outcome_prediction(
             live_win_probability=live_win_probability,

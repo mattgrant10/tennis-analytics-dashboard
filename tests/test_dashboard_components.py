@@ -66,6 +66,8 @@ def test_dashboard_views_render_with_pipeline_data(pipeline_artifacts):
         probability_scorecards=tables["probability_scorecards"],
         probability_band_table=tables["probability_band_table"],
         match_outcome_prediction=tables["match_outcome_prediction"],
+        matt_adjusted_summary=tables["matt_adjusted_summary"],
+        matt_adjusted_components=tables["matt_adjusted_components"],
     )
     comparison_view = render_player_comparison_view(
         selected_match_id=selected_match_id,

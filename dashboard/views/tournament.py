@@ -14,6 +14,8 @@ from dashboard.components.stat_panel import (
     build_figure_panel,
     build_metric_strip,
 )
+from dashboard.theme import SECTION_TITLE_STYLE, SERIES, COLORS
+from tennis_analytics.visualizations.theme import apply_terminal_theme
 
 
 def render_tournament_view(
@@ -90,36 +92,36 @@ def render_tournament_view(
             x=labels,
             y=filtered_live_context["game_delta"],
             name="Game delta (A-B)",
+            marker_color=SERIES["player_b"],
         )
         figure.add_bar(
             x=labels,
             y=filtered_live_context["set_delta"],
             name="Set delta (A-B)",
+            marker_color=SERIES["player_a"],
         )
     figure.update_layout(
-        template="plotly_white",
         barmode="group",
         margin=dict(l=30, r=20, t=20, b=20),
         xaxis_title="Match",
         yaxis_title="Delta",
     )
-    figure.add_hline(y=0.0)
+    figure.add_hline(y=0.0, line_color=COLORS["border"])
+    apply_terminal_theme(figure)
 
     return html.Div(
         [
             metrics,
             html.Div(
                 "Tournament cards",
-                style={"fontSize": "22px", "fontWeight": "700", "marginBottom": "10px"},
+                style=SECTION_TITLE_STYLE,
             ),
             build_tournament_scorecards(filtered_tournament_scorecards, max_cards=4),
             html.Div(
                 "Match cards",
                 style={
-                    "fontSize": "22px",
-                    "fontWeight": "700",
+                    **SECTION_TITLE_STYLE,
                     "marginTop": "18px",
-                    "marginBottom": "10px",
                 },
             ),
             build_match_scorecards(filtered_live_scorecards, max_cards=8),
@@ -128,6 +130,7 @@ def render_tournament_view(
                 figure,
                 graph_id="tournament-match-delta-figure",
                 subtitle="Set and game deltas across the tournament-filtered live matches.",
+                height=340,
             ),
             build_dataframe_panel(
                 "Tournament live context table",

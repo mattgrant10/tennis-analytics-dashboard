@@ -9,6 +9,8 @@ from dashboard.components.stat_panel import (
     build_figure_panel,
     build_metric_strip,
 )
+from dashboard.theme import COLORS, SERIES
+from tennis_analytics.visualizations.theme import apply_terminal_theme
 
 
 def _filter_match(df: pd.DataFrame, match_id: str | None) -> pd.DataFrame:
@@ -31,7 +33,7 @@ def render_historical_view(
     if not selected_match_id:
         return html.Div(
             "Select a match to open the historical view.",
-            style={"padding": "16px", "color": "#475569"},
+            style={"padding": "16px", "color": COLORS["text_secondary"]},
         )
 
     selected_live_context = _filter_match(live_context_summary, selected_match_id)
@@ -42,7 +44,7 @@ def render_historical_view(
     if selected_live_context.empty:
         return html.Div(
             "No live match context is available for the selected match.",
-            style={"padding": "16px", "color": "#475569"},
+            style={"padding": "16px", "color": COLORS["text_secondary"]},
         )
 
     match_row = selected_live_context.iloc[0]
@@ -69,34 +71,40 @@ def render_historical_view(
         ]
 
     win_rate_figure = go.Figure()
-    for player_name, group in filtered_timeline.groupby("player_name"):
+    for idx, (player_name, group) in enumerate(filtered_timeline.groupby("player_name")):
+        color = SERIES["player_a"] if idx == 0 else SERIES["player_b"]
         win_rate_figure.add_scatter(
             x=group["match_index"],
             y=group["rolling_win_rate_3"],
             mode="lines+markers",
             name=str(player_name),
+            line={"color": color},
+            marker={"color": color},
         )
     win_rate_figure.update_layout(
-        template="plotly_white",
         margin=dict(l=30, r=20, t=20, b=20),
         xaxis_title="Historical match index",
         yaxis_title="Rolling win rate (3-match window)",
     )
+    apply_terminal_theme(win_rate_figure)
 
     serve_trend_figure = go.Figure()
-    for player_name, group in filtered_timeline.groupby("player_name"):
+    for idx, (player_name, group) in enumerate(filtered_timeline.groupby("player_name")):
+        color = SERIES["player_a"] if idx == 0 else SERIES["player_b"]
         serve_trend_figure.add_scatter(
             x=group["match_index"],
             y=group["rolling_first_serve_pct_3"],
             mode="lines+markers",
             name=str(player_name),
+            line={"color": color},
+            marker={"color": color},
         )
     serve_trend_figure.update_layout(
-        template="plotly_white",
         margin=dict(l=30, r=20, t=20, b=20),
         xaxis_title="Historical match index",
         yaxis_title="Rolling first-serve % (3-match window)",
     )
+    apply_terminal_theme(serve_trend_figure)
 
     return html.Div(
         [
@@ -106,33 +114,35 @@ def render_historical_view(
                 win_rate_figure,
                 graph_id=f"historical-win-rate-{selected_match_id}",
                 subtitle="3-match rolling win-rate trend for the selected players.",
+                height=340,
             ),
             build_figure_panel(
                 "Rolling first-serve trend",
                 serve_trend_figure,
                 graph_id=f"historical-serve-trend-{selected_match_id}",
                 subtitle="3-match rolling first-serve trend for the selected players.",
+                height=340,
             ),
             build_dataframe_panel(
                 "Form trend table",
                 filtered_form,
                 panel_id=f"historical-form-table-{selected_match_id}",
                 subtitle="Recent-form summary for the selected players.",
-                height="240px",
+                height="220px",
             ),
             build_dataframe_panel(
                 "Surface trend table",
                 filtered_surface,
                 panel_id=f"historical-surface-table-{selected_match_id}",
                 subtitle="Surface-specific summaries for the selected players.",
-                height="260px",
+                height="220px",
             ),
             build_dataframe_panel(
                 "Historical timeline table",
                 filtered_timeline,
                 panel_id=f"historical-timeline-table-{selected_match_id}",
                 subtitle="Underlying historical timeline rows used by the trend charts.",
-                height="300px",
+                height="260px",
             ),
         ],
         style={"paddingBottom": "24px"},

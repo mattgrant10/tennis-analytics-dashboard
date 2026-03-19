@@ -5,6 +5,8 @@ import plotly.graph_objects as go
 from dash import html
 
 from dashboard.components.stat_panel import build_figure_panel, build_metric_strip
+from dashboard.theme import COLORS, SERIES
+from tennis_analytics.visualizations.theme import apply_terminal_theme
 
 
 def build_probability_panel(
@@ -18,10 +20,10 @@ def build_probability_panel(
             "No probability data available.",
             style={
                 "padding": "14px",
-                "backgroundColor": "#ffffff",
-                "border": "1px solid #e2e8f0",
+                "backgroundColor": COLORS["panel"],
+                "border": f"1px solid {COLORS['border']}",
                 "borderRadius": "14px",
-                "color": "#475569",
+                "color": COLORS["text_secondary"],
             },
         )
 
@@ -29,10 +31,15 @@ def build_probability_panel(
     band_df = probability_band_table.copy()
 
     figure = go.Figure()
+    bar_colors = [
+        SERIES["player_a"] if side == "A" else SERIES["player_b"]
+        for side in band_df["player_side"].tolist()
+    ]
     figure.add_bar(
         x=band_df["win_probability"],
         y=band_df["player_name"],
         orientation="h",
+        marker_color=bar_colors,
         error_x={
             "type": "data",
             "symmetric": False,
@@ -45,9 +52,9 @@ def build_probability_panel(
         margin=dict(l=30, r=20, t=20, b=20),
         xaxis_title="Win probability",
         yaxis_title="Player",
-        template="plotly_white",
         showlegend=False,
     )
+    apply_terminal_theme(figure, showlegend=False)
 
     metrics = build_metric_strip(
         [

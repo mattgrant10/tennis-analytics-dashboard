@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dash import dcc, html
 
+from dashboard.theme import BUTTON_STYLE, FILTER_CARD_STYLE, FILTER_LABEL_STYLE, COLORS
+
 
 def build_filter_bar(
     *,
@@ -10,19 +12,13 @@ def build_filter_bar(
     mode_label: str,
     refresh_seconds: int,
 ):
-    card_style = {
-        "backgroundColor": "#f8fafc",
-        "border": "1px solid #e2e8f0",
-        "borderRadius": "12px",
-        "padding": "12px",
-        "minWidth": "220px",
-    }
-
-    label_style = {
-        "fontSize": "12px",
-        "fontWeight": "600",
-        "marginBottom": "6px",
-        "color": "#334155",
+    card_style = FILTER_CARD_STYLE
+    label_style = FILTER_LABEL_STYLE
+    dropdown_style = {
+        "backgroundColor": COLORS["panel_alt"],
+        "color": COLORS["text_primary"],
+        "borderRadius": "8px",
+        "border": f"1px solid {COLORS['border']}",
     }
 
     return html.Div(
@@ -36,6 +32,7 @@ def build_filter_bar(
                         value=None,
                         placeholder="Select tour",
                         clearable=False,
+                        style=dropdown_style,
                     ),
                 ],
                 style=card_style,
@@ -49,6 +46,7 @@ def build_filter_bar(
                         value=None,
                         placeholder="Select tournament",
                         clearable=False,
+                        style=dropdown_style,
                     ),
                 ],
                 style=card_style,
@@ -62,6 +60,7 @@ def build_filter_bar(
                         value=None,
                         placeholder="Select match",
                         clearable=False,
+                        style=dropdown_style,
                     ),
                 ],
                 style=card_style,
@@ -75,28 +74,21 @@ def build_filter_bar(
                                 "Refresh now",
                                 id="refresh-button",
                                 n_clicks=0,
-                                style={
-                                    "padding": "10px 14px",
-                                    "borderRadius": "10px",
-                                    "border": "1px solid #cbd5e1",
-                                    "backgroundColor": "#ffffff",
-                                    "cursor": "pointer",
-                                    "fontWeight": "600",
-                                },
+                                style=BUTTON_STYLE,
                             ),
                             html.Div(
                                 [
                                     html.Div(f"Mode: {mode_label}", style={"fontWeight": "600"}),
                                     html.Div(
                                         f"Auto-refresh: every {refresh_seconds} seconds",
-                                        style={"fontSize": "12px", "color": "#475569"},
+                                        style={"fontSize": "12px", "color": COLORS["text_secondary"]},
                                     ),
                                     html.Div(
                                         last_refresh_text,
                                         id="refresh-status",
                                         style={
                                             "fontSize": "12px",
-                                            "color": "#475569",
+                                            "color": COLORS["text_secondary"],
                                             "marginTop": "4px",
                                         },
                                     ),

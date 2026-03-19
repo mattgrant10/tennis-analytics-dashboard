@@ -11,7 +11,10 @@ from dashboard.components.scorecard import build_match_scorecards
 from dashboard.components.stat_panel import (
     build_dataframe_panel,
     build_figure_panel,
+    build_metric_strip,
 )
+from dashboard.theme import COLORS, SECTION_TITLE_STYLE, SERIES
+from tennis_analytics.visualizations.theme import apply_terminal_theme
 
 
 def _filter_match(df: pd.DataFrame, match_id: str | None) -> pd.DataFrame:
@@ -30,6 +33,8 @@ def _build_momentum_figure(momentum_chart_data: pd.DataFrame):
             y=momentum_chart_data["momentum_balance"],
             mode="lines+markers",
             name="Momentum balance",
+            line={"color": SERIES["accent"]},
+            marker={"color": SERIES["accent"]},
         )
         pressure_points = momentum_chart_data[
             momentum_chart_data["pressure_point"] == 1
@@ -40,15 +45,16 @@ def _build_momentum_figure(momentum_chart_data: pd.DataFrame):
                 y=pressure_points["momentum_balance"],
                 mode="markers",
                 name="Pressure points",
+                marker={"color": SERIES["critical"], "size": 9, "symbol": "diamond"},
             )
     figure.update_layout(
-        template="plotly_white",
         margin=dict(l=30, r=20, t=20, b=20),
         xaxis_title="Recent point index",
         yaxis_title="Momentum balance (player A minus baseline)",
         showlegend=True,
     )
-    figure.add_hline(y=0.0)
+    figure.add_hline(y=0.0, line_color=COLORS["border"])
+    apply_terminal_theme(figure)
     return figure
 
 
@@ -59,24 +65,27 @@ def _build_service_return_figure(service_return_summary: pd.DataFrame):
             x=service_return_summary["player_name"],
             y=service_return_summary["serve_points_won_pct"],
             name="Serve points won %",
+            marker_color=SERIES["player_a"],
         )
         figure.add_bar(
             x=service_return_summary["player_name"],
             y=service_return_summary["return_points_won_pct"],
             name="Return points won %",
+            marker_color=SERIES["player_b"],
         )
         figure.add_bar(
             x=service_return_summary["player_name"],
             y=service_return_summary["first_serve_pct"],
             name="First serve %",
+            marker_color=SERIES["probability"],
         )
     figure.update_layout(
-        template="plotly_white",
         barmode="group",
         margin=dict(l=30, r=20, t=20, b=20),
         yaxis_title="Rate",
         xaxis_title="Player",
     )
+    apply_terminal_theme(figure)
     return figure
 
 
@@ -87,24 +96,27 @@ def _build_pressure_figure(pressure_summary: pd.DataFrame):
             x=pressure_summary["player_name"],
             y=pressure_summary["overall_clutch_index"],
             name="Overall clutch index",
+            marker_color=SERIES["accent"],
         )
         figure.add_bar(
             x=pressure_summary["player_name"],
             y=pressure_summary["serve_clutch_pct"],
             name="Serve clutch %",
+            marker_color=SERIES["player_a"],
         )
         figure.add_bar(
             x=pressure_summary["player_name"],
             y=pressure_summary["return_clutch_pct"],
             name="Return clutch %",
+            marker_color=SERIES["player_b"],
         )
     figure.update_layout(
-        template="plotly_white",
         barmode="group",
         margin=dict(l=30, r=20, t=20, b=20),
         yaxis_title="Pressure metric",
         xaxis_title="Player",
     )
+    apply_terminal_theme(figure)
     return figure
 
 
@@ -120,11 +132,13 @@ def render_live_match_view(
     probability_scorecards: pd.DataFrame,
     probability_band_table: pd.DataFrame,
     match_outcome_prediction: pd.DataFrame,
+    matt_adjusted_summary: pd.DataFrame,
+    matt_adjusted_components: pd.DataFrame,
 ):
     if not selected_match_id:
         return html.Div(
             "Select a match to open the live match view.",
-            style={"padding": "16px", "color": "#475569"},
+            style={"padding": "16px", "color": COLORS["text_secondary"]},
         )
 
     selected_live_context = _filter_match(live_context_summary, selected_match_id)
@@ -136,6 +150,8 @@ def render_live_match_view(
     selected_probability_scorecard = _filter_match(probability_scorecards, selected_match_id)
     selected_probability_band = _filter_match(probability_band_table, selected_match_id)
     selected_prediction = _filter_match(match_outcome_prediction, selected_match_id)
+    selected_matt_summary = _filter_match(matt_adjusted_summary, selected_match_id)
+    selected_matt_components = _filter_match(matt_adjusted_components, selected_match_id)
 
     momentum_figure = _build_momentum_figure(selected_momentum_chart)
     service_return_figure = _build_service_return_figure(selected_service_return)
@@ -149,19 +165,44 @@ def render_live_match_view(
         height="220px",
     )
 
+    matt_metrics = []
+    if not selected_matt_summary.empty:
+        row = selected_matt_summary.iloc[0]
+        matt_metrics = [
+            ("Base win probability", f"{float(row.get('base_win_probability', 0.0)):.1%}"),
+            (
+                "Matt adjusted probability",
+                f"{float(row.get('matt_adjusted_probability', 0.0)):.1%}",
+            ),
+            (
+                "Adjustment",
+                f"{float(row.get('probability_adjustment', 0.0)):+.2%}",
+            ),
+            ("Dominant driver", row.get("dominant_component")),
+            ("Confidence", row.get("confidence_label")),
+        ]
+
     return html.Div(
         [
             html.Div(
                 "Pinned match overview",
-                style={"fontSize": "22px", "fontWeight": "700", "marginBottom": "10px"},
+                style=SECTION_TITLE_STYLE,
             ),
-            build_match_scorecards(selected_live_scorecard, max_cards=1),
+            build_match_scorecards(selected_live_scorecard, max_cards=1, highlight_primary=True),
             html.Div(style={"height": "12px"}),
             build_live_context_panel(selected_live_context),
             build_probability_panel(
                 selected_probability_scorecard,
                 selected_probability_band,
                 panel_id_prefix=f"live-probability-{selected_match_id}",
+            ),
+            build_metric_strip(matt_metrics) if matt_metrics else html.Div(),
+            build_dataframe_panel(
+                "Matt-adjusted component breakdown",
+                selected_matt_components,
+                panel_id=f"matt-components-{selected_match_id}",
+                subtitle="Per-component contributions to the Matt adjusted score.",
+                height="240px",
             ),
             prediction_panel,
             html.Div(
@@ -177,13 +218,14 @@ def render_live_match_view(
                                     if not selected_momentum_badges.empty
                                     else "Recent point-sequence momentum."
                                 ),
+                                height=360,
                             ),
                             build_dataframe_panel(
                                 "Momentum detail",
                                 selected_momentum_chart,
                                 panel_id=f"momentum-detail-{selected_match_id}",
                                 subtitle="Recent point-level momentum table.",
-                                height="260px",
+                                height="220px",
                             ),
                         ],
                         style={"flex": "1 1 50%", "minWidth": "360px"},
@@ -195,13 +237,14 @@ def render_live_match_view(
                                 service_return_figure,
                                 graph_id=f"service-return-figure-{selected_match_id}",
                                 subtitle="Serve and return effectiveness for the selected live match.",
+                                height=360,
                             ),
                             build_dataframe_panel(
                                 "Service and return table",
                                 selected_service_return,
                                 panel_id=f"service-return-table-{selected_match_id}",
                                 subtitle="Underlying service and return metrics.",
-                                height="260px",
+                                height="220px",
                             ),
                         ],
                         style={"flex": "1 1 50%", "minWidth": "360px"},
@@ -217,13 +260,14 @@ def render_live_match_view(
                         pressure_figure,
                         graph_id=f"pressure-figure-{selected_match_id}",
                         subtitle="Pressure-point and clutch profile for the selected live match.",
+                        height=360,
                     ),
                     build_dataframe_panel(
                         "Pressure table",
                         selected_pressure,
                         panel_id=f"pressure-table-{selected_match_id}",
                         subtitle="Underlying pressure and clutch metrics.",
-                        height="260px",
+                        height="220px",
                     ),
                 ]
             ),

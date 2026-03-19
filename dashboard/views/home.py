@@ -11,6 +11,7 @@ from dashboard.components.stat_panel import (
     build_dataframe_panel,
     build_metric_strip,
 )
+from dashboard.theme import SECTION_TITLE_STYLE
 
 
 def render_home_view(
@@ -54,16 +55,14 @@ def render_home_view(
             metrics,
             html.Div(
                 "Tournament overview",
-                style={"fontSize": "22px", "fontWeight": "700", "marginBottom": "10px"},
+                style=SECTION_TITLE_STYLE,
             ),
             build_tournament_scorecards(tournament_scorecards, max_cards=6),
             html.Div(
                 "Live match overview",
                 style={
-                    "fontSize": "22px",
-                    "fontWeight": "700",
+                    **SECTION_TITLE_STYLE,
                     "marginTop": "20px",
-                    "marginBottom": "10px",
                 },
             ),
             build_match_scorecards(live_scorecards, max_cards=6),
