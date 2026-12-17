@@ -29,7 +29,8 @@ def estimate_live_win_probability(match: Match) -> ModelResult:
     momentum = float(sum(match.live_state.momentum_window)) * 0.25
     pressure_bonus = 0.35 if match.live_state.break_point and match.live_state.server_player_id == match.player_a.player_id else 0.0
     logit = (rating_gap / 8.0) + momentum + pressure_bonus
-    probability = 1.0 / (1.0 + math.exp(-logit))
+    exp_term = math.exp(-abs(logit))
+    probability = (1.0 if logit >= 0 else exp_term) / (1.0 + exp_term)
     return ModelResult(
         available=True,
         name="live_win_probability",

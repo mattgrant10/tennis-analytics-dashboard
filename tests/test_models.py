@@ -31,3 +31,14 @@ def test_surface_adjusted_elo_handles_missing_input() -> None:
     result = surface_adjusted_elo("pa", None, 25.0)
     assert result.available is False
     assert result.rating is None
+
+
+def test_large_negative_rank_gap_does_not_overflow():
+    from types import SimpleNamespace as Record
+
+    match = Record(
+        player_a=Record(ranking=6000),
+        player_b=Record(ranking=1),
+        live_state=Record(momentum_window=[], break_point=False),
+    )
+    assert estimate_live_win_probability(match).value == 0.0

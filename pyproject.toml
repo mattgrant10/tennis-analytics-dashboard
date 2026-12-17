@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Proprietary" }
 authors = [
-  { name = "Internal Build Team" }
+  { name = "Matthew Grant" }
 ]
 keywords = ["tennis", "analytics", "dashboard", "sports-analytics", "streamlit"]
 classifiers = [
